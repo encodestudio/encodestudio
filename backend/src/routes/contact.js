@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { createLead, toPublic, trackingFields, validateSubmission } from "../leads.js";
+import { createLead, sourceFromTracking, toPublic, trackingFields, validateSubmission } from "../leads.js";
 import { sendLeadEmails } from "../emails.js";
 
 const router = new Hono({ strict: false });
@@ -16,7 +16,12 @@ router.post("/", async (c) => {
   const { data, errors } = validateSubmission(body);
   if (errors) return c.json(errors, 400);
 
-  const lead = await createLead(data, { source: "website", extra: trackingFields(body) });
+  const tracking = trackingFields(body);
+  const lead = await createLead(data, {
+    source: sourceFromTracking(tracking),
+    activity: "Lead submitted via the website contact form",
+    extra: tracking,
+  });
 
   // Emails go out after the response so a slow SMTP round trip never delays
   // the visitor. Failures are logged and visible (and resendable) in /leads.

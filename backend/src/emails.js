@@ -1,6 +1,6 @@
 import { WorkerMailer } from "worker-mailer";
 import { config } from "./config.js";
-import { logActivity, markEmailSent } from "./leads.js";
+import { SOURCES, logActivity, markEmailSent } from "./leads.js";
 
 /** "Name <email>" → { name, email }. */
 function parseAddress(value) {
@@ -98,6 +98,13 @@ function confirmationHtml(lead) {
 </html>`;
 }
 
+/** Where a lead came from, for the team notification. */
+function origin(lead) {
+  if (lead.utm_medium === "lead_form" && lead.source === "meta") return "a Meta lead form";
+  const form = "encodestudio.in/contact";
+  return lead.source === "website" ? form : `${form} (${SOURCES[lead.source] || lead.source})`;
+}
+
 function notificationHtml(lead, leadUrl) {
   const row = (label, value, html) =>
     value
@@ -115,13 +122,13 @@ function notificationHtml(lead, leadUrl) {
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px; background-color:#ffffff; border-radius:16px; overflow:hidden; border:1px solid #E5E7EB;">
             <tr>
               <td style="background-color:#38B6FF; padding:24px 32px;">
-                <span style="color:#000000; font-size:13px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase;">New Website Lead</span>
+                <span style="color:#000000; font-size:13px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase;">New Lead</span>
               </td>
             </tr>
             <tr>
               <td style="padding:32px 32px 8px 32px;">
                 <h1 style="margin:0 0 4px 0; font-size:22px; color:#000000;">${escapeHtml(lead.name)}</h1>
-                <p style="margin:0 0 24px 0; font-size:14px; color:#6B7280;">Submitted ${formatDate(lead.created_at)} via encodestudio.in/contact</p>
+                <p style="margin:0 0 24px 0; font-size:14px; color:#6B7280;">Submitted ${formatDate(lead.created_at)} via ${escapeHtml(origin(lead))}</p>
 
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                   ${row("Email", lead.email, `<a href="mailto:${escapeHtml(lead.email)}" style="color:#38B6FF;">${escapeHtml(lead.email)}</a>`)}
@@ -153,6 +160,7 @@ function notificationHtml(lead, leadUrl) {
 
 /** Thank-you confirmation to the person who submitted the form. */
 export async function sendLeadConfirmationEmail(lead) {
+  if (!lead.email) return null; // e.g. a Meta form that only asked for a phone number
   const text =
     `Hi ${lead.name || "there"},\n\n` +
     "Thanks for reaching out to Encode Studio. We've received your message and a " +
@@ -183,9 +191,9 @@ export async function sendLeadConfirmationEmail(lead) {
 export async function sendLeadAdminNotificationEmail(lead) {
   const leadUrl = `${config.leadsPortalUrl}?lead=${lead.id}`;
   const text =
-    "New lead submitted via encodestudio.in/contact\n\n" +
+    `New lead submitted via ${origin(lead)}\n\n` +
     `Name: ${lead.name}\n` +
-    `Email: ${lead.email}\n` +
+    `Email: ${lead.email || "-"}\n` +
     `Phone: ${lead.phone || "-"}\n` +
     `Company: ${lead.company || "-"}\n` +
     `Interested in: ${lead.interest || "-"}\n` +
@@ -197,7 +205,7 @@ export async function sendLeadAdminNotificationEmail(lead) {
     await send({
       to: config.email.adminTo,
       cc: config.email.adminCc.length ? config.email.adminCc : undefined,
-      replyTo: lead.email,
+      replyTo: lead.email || undefined,
       subject: `New lead: ${lead.name} (${lead.interest || "General enquiry"})`,
       text,
       html: notificationHtml(lead, leadUrl),

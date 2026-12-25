@@ -156,7 +156,7 @@ function ContactEditor({ lead, onSave, onCancel }) {
         <input required value={form.name} onChange={set("name")} className="input !py-2" />
       </Field>
       <Field label="Email">
-        <input required type="email" value={form.email} onChange={set("email")} className="input !py-2" />
+        <input required={Boolean(lead.email)} type="email" value={form.email} onChange={set("email")} className="input !py-2" />
       </Field>
       <Field label="Phone">
         <input value={form.phone} onChange={set("phone")} className="input !py-2" />
@@ -336,7 +336,9 @@ export default function LeadPage() {
       const res = await resendLeadEmails(lead.id);
       setLead(res.lead);
       loadTimeline();
-      notify(res.confirmation_sent && res.admin_notification_sent ? "Emails sent" : "Some emails failed — check the server log", res.confirmation_sent && res.admin_notification_sent ? "default" : "error");
+      // confirmation_sent is null when the lead has no email address.
+      const ok = res.confirmation_sent !== false && res.admin_notification_sent;
+      notify(ok ? (res.confirmation_sent ? "Emails sent" : "Team notified; this lead has no email address") : "Some emails failed — check the server log", ok ? "default" : "error");
     } catch (err) {
       notify(err.message, "error");
     } finally {
@@ -394,9 +396,11 @@ export default function LeadPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <a href={`mailto:${lead.email}`} className="btn-secondary !px-4 !py-2 text-xs">
-            <Mail size={14} /> Email
-          </a>
+          {lead.email && (
+            <a href={`mailto:${lead.email}`} className="btn-secondary !px-4 !py-2 text-xs">
+              <Mail size={14} /> Email
+            </a>
+          )}
           {lead.phone && (
             <a href={`tel:${lead.phone}`} className="btn-secondary !px-4 !py-2 text-xs">
               <Phone size={14} /> Call
@@ -650,14 +654,16 @@ export default function LeadPage() {
             ) : (
               <div className="divide-y divide-encode-border">
                 <InfoRow label="Email">
-                  <span className="inline-flex items-center gap-1.5">
-                    <a href={`mailto:${lead.email}`} className="text-encode-blueDark hover:underline">
-                      {lead.email}
-                    </a>
-                    <button onClick={() => navigator.clipboard?.writeText(lead.email).then(() => notify("Email copied"))} className="text-encode-grey hover:text-black" aria-label="Copy email">
-                      <Copy size={12} />
-                    </button>
-                  </span>
+                  {lead.email && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <a href={`mailto:${lead.email}`} className="text-encode-blueDark hover:underline">
+                        {lead.email}
+                      </a>
+                      <button onClick={() => navigator.clipboard?.writeText(lead.email).then(() => notify("Email copied"))} className="text-encode-grey hover:text-black" aria-label="Copy email">
+                        <Copy size={12} />
+                      </button>
+                    </span>
+                  )}
                 </InfoRow>
                 <InfoRow label="Phone">{lead.phone}</InfoRow>
                 <InfoRow label="Company">{lead.company}</InfoRow>

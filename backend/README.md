@@ -58,12 +58,49 @@ Local settings and secrets live in `.dev.vars` at the repo root (gitignored). It
 | `POST` | `/api/invoices/:id/payment-link/`, `/payment-link/sync/` | staff | Create/refresh the Razorpay link; pull payments made on it |
 | `POST` | `/api/public/invoices/:token/razorpay-return` | public (Razorpay signature) | Confirms a payment when Razorpay redirects the client back |
 | `POST` | `/api/webhooks/razorpay` | Razorpay webhook signature | `payment_link.*` events |
+| `GET` / `POST` | `/api/webhooks/meta` | verify token / Meta signature | Webhook setup check; `leadgen` events from Facebook/Instagram lead forms |
 | `GET` | `/health/` | public | Health check |
 
 Contact body: `{ name, company, email, phone, interest, project_description, timeline, message }`
 (`name`, `email`, `message` required) plus the hidden `website` honeypot — if a bot fills
 it, the API replies success but stores and sends nothing. Validation errors come back as
 `{ field: ["message"] }`, other errors as `{ detail }`.
+
+## Leads from Meta and Google
+
+### Meta (Facebook / Instagram lead forms)
+
+When someone submits a lead form, Meta calls `/api/webhooks/meta`. The Worker checks the
+signature, reads the answers from the Graph API (`src/meta.js`), stores the lead with source
+*Meta*, and emails the team. The lead isn't emailed automatically. Questions without a field of
+their own go in the message. Each Meta lead id is stored once (`contact_lead.external_id`), and
+if anything fails the Worker returns an error so Meta redelivers, for up to 36 hours.
+
+Only lead forms are covered, not Messenger or Instagram messages. Setup:
+
+1. Create a Business app at developers.facebook.com and link it to the business portfolio.
+2. Generate a long-lived Page access token for someone who can advertise on the Page, with
+   `leads_retrieval`, `pages_show_list`, `pages_read_engagement`, `pages_manage_metadata` and
+   `ads_management`. If access to leads is restricted in Business Settings → Leads access, allow
+   the app there.
+3. Set the secrets: `npx wrangler secret put META_APP_SECRET`, `META_PAGE_ACCESS_TOKEN`, and
+   `META_VERIFY_TOKEN` (any random string you choose).
+4. In the app's Webhooks settings, choose **Page**, enter
+   `https://encodestudio.in/api/webhooks/meta` and the verify token, and subscribe to `leadgen`.
+5. Subscribe the Page itself: `POST /{page-id}/subscribed_apps?subscribed_fields=leadgen` with
+   the Page token (Graph API Explorer works).
+6. Publish the app, then send a test lead from https://developers.facebook.com/tools/lead-ads-testing.
+
+`META_API_VERSION` overrides the Graph API version; `META_API_BASE` is only for local mocks.
+
+### Google Business Profile
+
+Google has no API for profile leads (chat, call history and quote requests ended in July 2024).
+Instead, set the profile's website link to
+`https://encodestudio.in/contact?utm_source=google_business`. Contact-form leads from
+that link get the source *Google Business Profile*. `utm_source=facebook` or `instagram`
+does the same for links on the Meta pages. Calls and WhatsApp messages from the profile
+still have to be added by hand.
 
 ## Invoicing
 

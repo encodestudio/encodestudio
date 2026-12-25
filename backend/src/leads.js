@@ -15,6 +15,8 @@ export const OPEN_STATUSES = ["new", "contacted", "qualified"];
 export const PRIORITIES = ["low", "medium", "high"];
 export const SOURCES = {
   website: "Website",
+  meta: "Meta (Facebook / Instagram)",
+  google_business: "Google Business Profile",
   referral: "Referral",
   phone: "Phone call",
   email: "Email",
@@ -44,19 +46,19 @@ const TRACKING_FIELDS = {
   landing_page: 500,
 };
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Validates a lead body. Returns { data } or { errors } where errors mirror
  *  the old DRF shape: { field: ["message"] }. `partial` skips required checks
  *  for fields that are absent (PATCH). */
-export function validateSubmission(body, { partial = false, messageRequired = true } = {}) {
+export function validateSubmission(body, { partial = false, emailRequired = true, messageRequired = true } = {}) {
   const data = {};
   const errors = {};
   for (const [field, rule] of Object.entries(SUBMISSION_FIELDS)) {
     if (partial && body?.[field] === undefined) continue;
     const raw = body?.[field];
     const value = raw == null ? "" : String(raw).trim();
-    const required = rule.required && (field !== "message" || messageRequired);
+    const required = rule.required && (field !== "message" || messageRequired) && (field !== "email" || emailRequired);
     if (required && !value) {
       errors[field] = ["This field may not be blank."];
     } else if (value.length > rule.max) {
@@ -74,6 +76,16 @@ export function trackingFields(body) {
   return Object.fromEntries(
     Object.entries(TRACKING_FIELDS).map(([field, max]) => [field, String(body?.[field] ?? "").trim().slice(0, max)]),
   );
+}
+
+/** Source of a contact-form lead, from the utm tags on the link that brought the
+ *  visitor in. The Google Business Profile and Meta page links carry these tags. */
+export function sourceFromTracking({ utm_source, utm_campaign }) {
+  const is = (value, names) => names.includes(value.toLowerCase());
+  const google = ["google_business", "google_business_profile", "gbp", "gmb"];
+  if (is(utm_source, google) || is(utm_campaign, google)) return "google_business";
+  if (is(utm_source, ["meta", "facebook", "fb", "instagram", "ig"])) return "meta";
+  return "website";
 }
 
 export function normalizeTags(value) {
@@ -162,7 +174,7 @@ export async function getLead(id) {
   return rows[0] || null;
 }
 
-export async function createLead(data, { source = "website", userId = null, extra = {} } = {}) {
+export async function createLead(data, { source = "website", userId = null, activity, extra = {} } = {}) {
   const fields = {
     name: data.name,
     company: data.company ?? "",
@@ -183,9 +195,7 @@ export async function createLead(data, { source = "website", userId = null, extr
      VALUES (${columns.map(() => "?").join(", ")}, ${NOW}, ${NOW}, ${NOW}, ${NOW})`,
     Object.values(fields),
   );
-  const body =
-    source === "website" ? "Lead submitted via the website contact form" : `Lead added manually (${SOURCES[source] || source})`;
-  await logActivity(result.insertId, userId, "created", body);
+  await logActivity(result.insertId, userId, "created", activity || `Lead added manually (${SOURCES[source] || source})`);
   return getLead(result.insertId);
 }
 

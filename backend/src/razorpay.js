@@ -10,22 +10,8 @@
 import { config } from "./config.js";
 import { NOW, query } from "./db.js";
 import { logActivity } from "./leads.js";
+import { hmacHex, safeEqual } from "./signatures.js";
 import { publicInvoiceUrl, refreshAmountPaid, round2 } from "./invoices.js";
-
-const encoder = new TextEncoder();
-
-async function hmacHex(secret, message) {
-  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(message));
-  return [...new Uint8Array(signature)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-function safeEqual(a, b) {
-  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
 
 /** Webhook: HMAC-SHA256 of the raw body with the webhook secret, hex. */
 export async function verifyWebhookSignature(rawBody, signature) {

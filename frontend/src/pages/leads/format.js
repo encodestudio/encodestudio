@@ -2,6 +2,8 @@
 
 export const SOURCE_OPTIONS = [
   { value: "website", label: "Website" },
+  { value: "meta", label: "Meta (Facebook / Instagram)" },
+  { value: "google_business", label: "Google Business Profile" },
   { value: "referral", label: "Referral" },
   { value: "phone", label: "Phone call" },
   { value: "email", label: "Email" },

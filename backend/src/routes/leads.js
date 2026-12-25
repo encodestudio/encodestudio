@@ -383,7 +383,12 @@ async function updateLead(c) {
   const body = c.get("body");
   const user = c.get("user");
 
-  const { data: contact, errors: contactErrors } = validateSubmission(body, { partial: true });
+  // Meta leads can arrive without an email or message; don't demand them to edit other fields.
+  const { data: contact, errors: contactErrors } = validateSubmission(body, {
+    partial: true,
+    emailRequired: Boolean(lead.email),
+    messageRequired: Boolean(lead.message),
+  });
   const errors = { ...contactErrors };
   const crm = await validateCrmFields(body, errors);
   if (Object.keys(errors).length) return c.json(errors, 400);
@@ -505,8 +510,8 @@ router.get("/:id/related", async (c) => {
   const lead = id && (await getLead(id));
   if (!lead) return c.json(NOT_FOUND, 404);
   const rows = await query(
-    `${LEAD_SELECT} WHERE l.id <> ? AND (l.email = ? OR (? <> '' AND l.phone = ?)) ORDER BY l.created_at DESC LIMIT 20`,
-    [id, lead.email, lead.phone, lead.phone],
+    `${LEAD_SELECT} WHERE l.id <> ? AND ((? <> '' AND l.email = ?) OR (? <> '' AND l.phone = ?)) ORDER BY l.created_at DESC LIMIT 20`,
+    [id, lead.email, lead.email, lead.phone, lead.phone],
   );
   return c.json(rows.map(toManage));
 });
