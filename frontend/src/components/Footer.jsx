@@ -35,6 +35,7 @@ const columns = [
     links: [
       { label: "Meet the Founder", to: "/founder" },
       { label: "Contact Us", to: "/contact" },
+      { label: "Privacy Policy", to: "/privacy" },
     ],
   },
 ];
