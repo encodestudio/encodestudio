@@ -64,6 +64,16 @@ export function loadConfig(env) {
       enabled: Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET),
     },
 
+    // Meta lead forms (src/meta.js). Secrets come from `wrangler secret put`.
+    // META_API_BASE is for local mocks.
+    meta: {
+      appSecret: env.META_APP_SECRET || "",
+      verifyToken: env.META_VERIFY_TOKEN || "",
+      pageAccessToken: env.META_PAGE_ACCESS_TOKEN || "",
+      apiVersion: env.META_API_VERSION || "v27.0",
+      apiBase: (env.META_API_BASE || "https://graph.facebook.com").replace(/\/+$/, ""),
+    },
+
     // Link used in the "Open in Lead Manager" button of the admin notification.
     leadsPortalUrl: (env.LEADS_PORTAL_URL || "http://localhost:5173/leads").replace(/\/+$/, ""),
   });
