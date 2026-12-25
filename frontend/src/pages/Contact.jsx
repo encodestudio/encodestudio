@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import SectionLabel from "../components/SectionLabel.jsx";
 import Reveal from "../components/Reveal.jsx";
@@ -197,6 +198,13 @@ export default function Contact() {
                   {status === "submitting" ? "Sending..." : "Start the Conversation"}
                   {status !== "submitting" && <ArrowRight size={16} />}
                 </button>
+                <p className="text-xs text-encode-grey">
+                  We use these details to respond to your enquiry. See our{" "}
+                  <Link to="/privacy" className="underline underline-offset-2 hover:text-black">
+                    Privacy Policy
+                  </Link>
+                  .
+                </p>
               </form>
             )}
           </div>

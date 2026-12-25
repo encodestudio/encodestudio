@@ -11,6 +11,7 @@ import Services from "./pages/Services.jsx";
 import ServiceDetail from "./pages/ServiceDetail.jsx";
 import Founder from "./pages/Founder.jsx";
 import Contact from "./pages/Contact.jsx";
+import Privacy from "./pages/Privacy.jsx";
 import NotFound from "./pages/NotFound.jsx";
 // The lead manager (and its charting library) loads only when /leads is visited.
 const LeadsPortal = lazy(() => import("./pages/leads/LeadsPortal.jsx"));
@@ -39,6 +40,7 @@ function PublicSite() {
           <Route path="/services/:slug" element={<ServiceDetail />} />
           <Route path="/founder" element={<Founder />} />
           <Route path="/contact" element={<Contact />} />
+          <Route path="/privacy" element={<Privacy />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
