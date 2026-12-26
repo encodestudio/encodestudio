@@ -49,9 +49,10 @@ function PublicSite() {
   );
 }
 
-export default function App() {
+// Router-agnostic so src/entry-server.jsx can render it at build time.
+export function AppRoutes() {
   return (
-    <BrowserRouter>
+    <>
       <ScrollToTop />
       <Routes>
         {/* Standalone lead-management portal — no public nav/footer, not linked
@@ -75,6 +76,14 @@ export default function App() {
         />
         <Route path="/*" element={<PublicSite />} />
       </Routes>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AppRoutes />
     </BrowserRouter>
   );
 }

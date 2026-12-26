@@ -10,10 +10,10 @@ export const serviceDetails = [
     // <title> — primary keyword first, brand + location after.
     seoTitle: "Web Development Services in India & Delhi NCR",
     metaDescription:
-      "Encode Studio builds fast, scalable web applications, SaaS platforms and customer portals for businesses and institutions across Delhi NCR and India. Product-focused engineering, built to evolve.",
+      "Encode Studio builds fast, scalable web applications, SaaS platforms and customer portals for businesses and institutions worldwide. Product-focused engineering, built to evolve.",
     h1: "Web Development Services for Products That Have to Scale",
     intro:
-      "We build production-grade web applications — SaaS platforms, customer portals, internal tools and enterprise dashboards — for teams that need software to hold up as usage, data and requirements grow. Encode Studio is a technology and product studio based in Delhi NCR, working with clients across India and beyond.",
+      "We build production-grade web applications — SaaS platforms, customer portals, internal tools and enterprise dashboards — for teams that need software to hold up as usage, data and requirements grow. Encode Studio is a technology and product studio based in Greater Noida, India, working with clients across the globe.",
     primaryKeyword: "web development services India",
     secondaryKeywords: [
       "web development agency Delhi NCR",
@@ -35,8 +35,8 @@ export const serviceDetails = [
         a: "We choose per project, but typically modern JavaScript/TypeScript on the front end (React), a well-structured API layer, and a relational database with a schema designed for change. The priority is an architecture that can evolve past the MVP.",
       },
       {
-        q: "Do you work with clients outside Delhi NCR?",
-        a: "Yes. We are based in Delhi NCR and work with teams across India and internationally. Most collaboration happens remotely with regular checkpoints.",
+        q: "Do you work with clients outside India?",
+        a: "Yes. We are based in Greater Noida, India, and work with clients around the world. Most collaboration happens remotely with regular checkpoints.",
       },
       {
         q: "Can you take over an existing web application?",
@@ -50,7 +50,7 @@ export const serviceDetails = [
     name: "Website Development",
     seoTitle: "Website Development Company in Delhi NCR & India",
     metaDescription:
-      "Corporate and marketing website development for companies in Delhi NCR and across India — fast, accessible, SEO-ready sites built on a modern stack and easy to maintain.",
+      "Corporate and marketing website development for companies worldwide — fast, accessible, SEO-ready sites built on a modern stack and easy to maintain.",
     h1: "Website Development That Loads Fast and Ranks Well",
     intro:
       "Corporate sites, marketing sites and product landing pages — designed and built to be quick, accessible, easy to update and structured for search from day one. If you need a complex logged-in application rather than a marketing site, see our web application development service.",
@@ -90,10 +90,10 @@ export const serviceDetails = [
     name: "Software Development",
     seoTitle: "Custom Software Development Company in Delhi NCR & India",
     metaDescription:
-      "Custom software and product engineering for businesses and institutions in Delhi NCR and across India — MVPs, enterprise applications, backend systems and legacy modernisation.",
+      "Custom software and product engineering for businesses and institutions worldwide — MVPs, enterprise applications, backend systems and legacy modernisation.",
     h1: "Custom Software Development, Engineered to Last",
     intro:
-      "When off-the-shelf tools do not fit, we design and build the software that does — MVPs for new products, enterprise applications, backend systems and integrations, and modernisation of software that has outgrown its original design. Encode Studio is a software and product engineering studio in Delhi NCR, India.",
+      "When off-the-shelf tools do not fit, we design and build the software that does — MVPs for new products, enterprise applications, backend systems and integrations, and modernisation of software that has outgrown its original design. Encode Studio is a software and product engineering studio in Greater Noida, India, working with clients worldwide.",
     primaryKeyword: "custom software development company India",
     secondaryKeywords: [
       "software development company Delhi NCR",
@@ -130,7 +130,7 @@ export const serviceDetails = [
     name: "Mobile App Development",
     seoTitle: "Mobile App Development Company in Delhi NCR & India",
     metaDescription:
-      "Android, iOS and cross-platform mobile app development for consumer, business and education products — built by a product studio in Delhi NCR, India.",
+      "Android, iOS and cross-platform mobile app development for consumer, business and education products — built by a product studio in Greater Noida, India, for clients worldwide.",
     h1: "Mobile App Development for Products People Keep Using",
     intro:
       "We design and build mobile apps — Android, iOS and cross-platform — for consumer products, business tools and education. The focus is on the product: a clear core flow, a considered interface and an architecture that supports the roadmap after version one.",
@@ -170,7 +170,7 @@ export const serviceDetails = [
     name: "UI/UX Design",
     seoTitle: "UI/UX Design & Product Design Services in India",
     metaDescription:
-      "UX research, information architecture, UI design and design systems for web and mobile products — a product design team in Delhi NCR working with clients across India.",
+      "UX research, information architecture, UI design and design systems for web and mobile products — a product design team in Greater Noida, India, working with clients worldwide.",
     h1: "UI/UX Design That Makes Complex Products Usable",
     intro:
       "We design digital products end to end — research, information architecture, user journeys, wireframes, interface design and reusable design systems. Our design and engineering teams work together from the start, so what gets designed is what gets built.",
@@ -210,7 +210,7 @@ export const serviceDetails = [
     name: "Digital Product Development",
     seoTitle: "Digital Product Development Company in India",
     metaDescription:
-      "End-to-end digital product development — strategy, design, engineering and growth under one roof. Encode Studio is a product studio in Delhi NCR, India.",
+      "End-to-end digital product development — strategy, design, engineering and growth under one roof. Encode Studio is a product studio in Greater Noida, India, serving clients worldwide.",
     h1: "Digital Product Development, From First Idea to Ongoing Growth",
     intro:
       "Some projects need more than a build — they need a partner across the whole product lifecycle. We combine product strategy, design, engineering, AI and long-term growth so one team carries an idea from discovery to a live product and keeps improving it.",
@@ -246,6 +246,61 @@ export const serviceDetails = [
   },
 ];
 
+// Location page, rendered by the same template. Kept out of `serviceDetails` so it
+// is not listed as a separate service. Keep one per place we really work in.
+export const locationPages = [
+  {
+    slug: "web-development-company-noida",
+    name: "Web Development in Noida",
+    seoTitle: "Web Development Company in Noida",
+    metaDescription:
+      "Web development company based in Greater Noida, working with clients worldwide. We build websites, web applications and custom software, and you own the code.",
+    h1: "Web Development Company in Noida, Working Worldwide",
+    intro:
+      "Encode Studio is based in Greater Noida and builds websites, web applications and business software for companies, start-ups and institutions across the globe. Meet us in person if you are nearby, or work with us remotely from anywhere. Either way, the code is yours when it is done.",
+    offeringsHeading: "What we build for clients everywhere.",
+    offerings: [
+      { title: "Business Websites", desc: "A fast, credible site that explains what you do and turns visitors into calls and enquiries." },
+      { title: "Search Foundations", desc: "Page titles, structured data, sitemap and Search Console set up so customers can find you, in your city or in other countries." },
+      { title: "Web Applications", desc: "Customer portals, dashboards and internal tools that replace spreadsheets and manual follow-ups." },
+      { title: "Start-up MVPs", desc: "A focused first version you can put in front of users, on a foundation you will not have to throw away." },
+      { title: "School & Institute Software", desc: "We build our own education platform, Encode Campus, and bring that experience to institutional projects." },
+      { title: "Website Rebuilds", desc: "Replace a slow or dated site while keeping the pages and search visibility you already have." },
+    ],
+    areaServed: [
+      { "@type": "Place", name: "Worldwide" },
+      { "@type": "City", name: "Noida" },
+      { "@type": "City", name: "Greater Noida" },
+    ],
+    locationHeading: "Based in Greater Noida. Working with clients across the globe.",
+    locationText:
+      "Our studio is in Greater Noida, India, and our clients can be anywhere. We scope projects over video calls, or in person if you are in Noida or elsewhere in Delhi NCR, and run delivery remotely with regular checkpoints, so you always know what is done and what is next.",
+    faqs: [
+      {
+        q: "Do you only work with clients in Noida?",
+        a: "No. We are based in Greater Noida and work with clients across the globe. Projects run remotely with regular checkpoints, wherever you are.",
+      },
+      {
+        q: "Can we meet in person?",
+        a: "Yes, if you are in or around Noida, Greater Noida or the wider Delhi NCR. Otherwise we meet over video calls.",
+      },
+      {
+        q: "How much does a website cost?",
+        a: "It depends on the number of pages, the design work and any features such as payments, logins or integrations. Tell us what you need and we will scope it and give you an estimate before any work begins.",
+      },
+      {
+        q: "Do you work with small businesses and start-ups?",
+        a: "Yes. For smaller budgets we help you decide what matters for the first release and leave the rest for later, instead of building everything at once.",
+      },
+      {
+        q: "Will we own the website and its code?",
+        a: "Yes. The source code, infrastructure configuration and documentation are yours.",
+      },
+    ],
+    ctaHeading: "Planning a website or web app? Let's scope it together, wherever you are.",
+  },
+];
+
 export function findServiceDetail(slug) {
-  return serviceDetails.find((s) => s.slug === slug);
+  return [...serviceDetails, ...locationPages].find((s) => s.slug === slug);
 }

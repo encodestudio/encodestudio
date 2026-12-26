@@ -3,10 +3,9 @@ import { ArrowRight } from "lucide-react";
 import SectionLabel from "../components/SectionLabel.jsx";
 import Reveal from "../components/Reveal.jsx";
 import Seo from "../components/Seo.jsx";
-import { serviceDetails, findServiceDetail } from "../lib/serviceDetails.js";
+import { serviceDetails, locationPages, findServiceDetail } from "../lib/serviceDetails.js";
 import { process } from "../lib/content.js";
 import {
-  SITE_NAME,
   absoluteUrl,
   schemaGraph,
   breadcrumbList,
@@ -20,7 +19,7 @@ export default function ServiceDetail() {
   if (!service) return <Navigate to="/services" replace />;
 
   const path = `/services/${service.slug}`;
-  const others = serviceDetails.filter((s) => s.slug !== service.slug);
+  const others = [...serviceDetails, ...locationPages].filter((s) => s.slug !== service.slug);
 
   const schema = schemaGraph([
     {
@@ -30,9 +29,10 @@ export default function ServiceDetail() {
       url: absoluteUrl(path),
       description: service.metaDescription,
       provider: organizationRef(),
-      areaServed: [
+      areaServed: service.areaServed ?? [
         { "@type": "AdministrativeArea", name: "Delhi NCR" },
         { "@type": "Country", name: "India" },
+        { "@type": "Place", name: "Worldwide" },
       ],
       hasOfferCatalog: {
         "@type": "OfferCatalog",
@@ -111,7 +111,7 @@ export default function ServiceDetail() {
           </Reveal>
           <Reveal delay={0.05}>
             <h2 className="max-w-2xl text-display font-display font-bold text-balance">
-              {service.name} services, in practice.
+              {service.offeringsHeading ?? `${service.name} services, in practice.`}
             </h2>
           </Reveal>
 
@@ -158,15 +158,13 @@ export default function ServiceDetail() {
           </Reveal>
           <Reveal delay={0.05}>
             <h2 className="text-display-sm font-display font-bold text-balance">
-              Based in Delhi NCR. Working with teams across India.
+              {service.locationHeading ?? "Based in Greater Noida. Working with clients across the globe."}
             </h2>
           </Reveal>
           <Reveal delay={0.1}>
             <p className="mt-6 leading-relaxed text-encode-grey">
-              Encode Studio is a technology and product studio in the Delhi NCR region — Noida,
-              Greater Noida, Gurugram and Delhi — and we work with founders, businesses and
-              institutions across India and internationally. Most delivery happens remotely with
-              regular checkpoints, and we can meet in person with clients in and around Delhi NCR.
+              {service.locationText ??
+                "Encode Studio is a technology and product studio based in Greater Noida, India, and we work with founders, businesses and institutions across the globe. Most delivery happens remotely with regular checkpoints, and we can meet in person with clients in and around Delhi NCR."}
             </p>
           </Reveal>
         </div>
@@ -223,7 +221,8 @@ export default function ServiceDetail() {
       <section className="bg-black py-20">
         <div className="container-page flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
           <h2 className="max-w-lg text-2xl font-display font-bold text-white text-balance">
-            Have a {service.name.toLowerCase()} project in mind? Let's scope it together.
+            {service.ctaHeading ??
+              `Have a ${service.name.toLowerCase()} project in mind? Let's scope it together.`}
           </h2>
           <Link to="/contact" className="btn-primary-inverse shrink-0">
             Start a Project <ArrowRight size={16} />
@@ -231,7 +230,6 @@ export default function ServiceDetail() {
         </div>
       </section>
 
-      <p className="sr-only">{SITE_NAME} — {service.name} services in Delhi NCR and across India.</p>
     </div>
   );
 }

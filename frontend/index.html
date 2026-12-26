@@ -20,28 +20,30 @@
          DNS TXT record / GA method instead and leave this out.
     <meta name="google-site-verification" content="REPLACE_WITH_TOKEN" /> -->
 
-    <!-- Primary meta. Per-route values are managed at runtime by src/components/Seo.jsx;
-         these are the defaults crawlers see before the app renders. -->
-    <meta name="description" content="Encode Studio is a technology and product studio in Delhi NCR, India. We design, build and evolve web applications, custom software, mobile apps and AI-powered digital products for businesses and institutions." />
+    <!-- Primary meta. These are defaults: scripts/prerender.mjs replaces them with each
+         page's own values at build time, and src/components/Seo.jsx updates them on navigation. -->
+    <meta name="description" content="Encode Studio is a technology and product studio based in Greater Noida, India. We design, build and evolve web applications, custom software, mobile apps and AI-powered digital products for clients worldwide." />
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="theme-color" content="#000000" />
     <link rel="canonical" href="https://encodestudio.in/" />
 
     <meta property="og:site_name" content="Encode Studio" />
     <meta property="og:title" content="Encode Studio — Web & Software Development Studio in Delhi NCR, India" />
-    <meta property="og:description" content="A technology and product studio in Delhi NCR, India — web, software, mobile and AI product development." />
+    <meta property="og:description" content="A technology and product studio in Greater Noida, India, building web, software, mobile and AI products for clients worldwide." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://encodestudio.in/" />
     <meta property="og:image" content="https://encodestudio.in/apple-touch-icon.png" />
     <meta property="og:locale" content="en_IN" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Encode Studio — Web & Software Development Studio in Delhi NCR, India" />
-    <meta name="twitter:description" content="A technology and product studio in Delhi NCR, India — web, software, mobile and AI product development." />
+    <meta name="twitter:description" content="A technology and product studio in Greater Noida, India, building web, software, mobile and AI products for clients worldwide." />
     <meta name="twitter:image" content="https://encodestudio.in/apple-touch-icon.png" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- Scroll-reveal content starts hidden; show it when JavaScript is off. -->
+    <noscript><style>[style*="opacity:0"]{opacity:1!important;transform:none!important}</style></noscript>
     <title>Encode Studio — Web & Software Development Studio in Delhi NCR, India</title>
 
     <script type="application/ld+json">
@@ -55,13 +57,14 @@
             "url": "https://encodestudio.in/",
             "logo": "https://encodestudio.in/favicon.png",
             "image": "https://encodestudio.in/apple-touch-icon.png",
-            "description": "Technology and product studio in Delhi NCR, India — web application, custom software, mobile app and AI product development.",
+            "description": "Technology and product studio based in Greater Noida, India, serving clients worldwide — web application, custom software, mobile app and AI product development.",
             "founder": { "@type": "Person", "name": "Shivam" },
-            "foundingLocation": { "@type": "Place", "name": "Delhi NCR, India" },
-            "areaServed": ["Delhi NCR", "Noida", "Greater Noida", "Gurugram", "Delhi", "India"],
+            "foundingLocation": { "@type": "Place", "name": "Greater Noida, India" },
+            "areaServed": ["Worldwide", "India", "Delhi NCR", "Greater Noida", "Noida", "Gurugram", "Delhi"],
             "address": {
               "@type": "PostalAddress",
-              "addressRegion": "Delhi NCR",
+              "addressLocality": "Greater Noida",
+              "addressRegion": "Uttar Pradesh",
               "addressCountry": "IN"
             },
             "sameAs": [

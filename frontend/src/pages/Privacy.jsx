@@ -27,7 +27,7 @@ const sections = [
     title: "Who we are",
     body: (
       <p>
-        Encode Studio is a technology and product studio based in Delhi NCR, India. This policy covers
+        Encode Studio is a technology and product studio based in Greater Noida, India. This policy covers
         encodestudio.in, our enquiry forms on Facebook and Instagram, and the invoices we send to clients. Our
         separate products, such as Encode Campus, aren't covered here.
       </p>

@@ -41,7 +41,7 @@ export default function Founder() {
         jobTitle: "Founder",
         worksFor: organizationRef(),
         description:
-          "Founder of Encode Studio, a technology and product studio in Delhi NCR, India.",
+          "Founder of Encode Studio, a technology and product studio in Greater Noida, India.",
       },
     },
   ]);
@@ -50,7 +50,7 @@ export default function Founder() {
     <div>
       <Seo
         title="Meet the Founder — Shivam, Founder of Encode Studio"
-        description="The story behind Encode Studio — a technology and product studio in Delhi NCR, India — and the vision for Encode Campus, told by founder Shivam."
+        description="The story behind Encode Studio — a technology and product studio in Greater Noida, India — and the vision for Encode Campus, told by founder Shivam."
         path="/founder"
         type="profile"
         schema={schema}
