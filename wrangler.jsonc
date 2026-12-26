@@ -15,8 +15,9 @@
   "assets": {
     "directory": "frontend/dist",
     "binding": "ASSETS",
-    // Unknown paths get index.html so React Router can handle them.
-    "not_found_handling": "single-page-application",
+    // Every public page is its own prerendered HTML file. /leads and /invoice get
+    // the empty app shell (frontend/public/_redirects); anything else is a real 404.
+    "not_found_handling": "404-page",
     // Only these reach the Worker; everything else is served straight from the CDN.
     "run_worker_first": ["/api/*", "/health/"]
   },

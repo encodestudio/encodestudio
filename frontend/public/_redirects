@@ -1,0 +1,4 @@
+# Private client-rendered areas: serve the empty app (built by scripts/prerender.mjs).
+/leads /app-shell 200
+/leads/* /app-shell 200
+/invoice/* /app-shell 200

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
 import Logo from "./Logo.jsx";
@@ -27,6 +28,7 @@ const columns = [
       { label: "Mobile App Development", to: "/services/mobile-app-development" },
       { label: "UI/UX Design", to: "/services/ui-ux-design" },
       { label: "Digital Product Development", to: "/services/digital-product-development" },
+      { label: "Web Development in Noida", to: "/services/web-development-company-noida" },
       { label: "All Services", to: "/services" },
     ],
   },
@@ -41,6 +43,10 @@ const columns = [
 ];
 
 export default function Footer() {
+  // Starts at the build year to match the prerendered HTML, then corrects itself.
+  const [year, setYear] = useState(__BUILD_YEAR__);
+  useEffect(() => setYear(new Date().getFullYear()), []);
+
   return (
     <footer className="border-t border-encode-border bg-white">
       <div className="container-page py-16">
@@ -50,12 +56,10 @@ export default function Footer() {
               <Logo className="h-8 w-auto" />
             </Link>
             <p className="mt-5 max-w-xs text-sm leading-relaxed text-encode-grey">
-              A technology and product studio based in Delhi NCR, India. We design, build and
-              evolve web, software and AI products that solve real-world problems.
+              A technology and product studio. We design, build and evolve web, software and AI products that solve real-world problems.
             </p>
             <address className="mt-4 text-xs not-italic text-encode-grey">
-              Delhi NCR · India — serving clients across Noida, Greater Noida, Gurugram, Delhi
-              and India.
+              Based in Greater Noida, India — serving clients across the globe.
             </address>
             <div className="mt-6 flex items-center gap-3">
               {socialLinks.map(({ label, href, Icon }) => (
@@ -91,7 +95,7 @@ export default function Footer() {
 
         <div className="mt-16 flex flex-col items-start justify-between gap-4 border-t border-encode-border pt-8 sm:flex-row sm:items-center">
           <p className="text-xs text-encode-grey">
-            © {new Date().getFullYear()} Encode Studio. All rights reserved.
+            © {year} Encode Studio. All rights reserved.
           </p>
           <Link
             to="/contact"
