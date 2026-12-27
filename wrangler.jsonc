@@ -31,6 +31,9 @@
     }
   ],
 
+  // Daily prospect search, 9:00 in India (cron times are UTC).
+  "triggers": { "crons": ["30 3 * * *"] },
+
   // Non-secret settings. Secrets (JWT_SECRET, EMAIL_HOST_PASSWORD) are set with
   // `npx wrangler secret put <NAME>`; locally they come from .dev.vars.
   "vars": {

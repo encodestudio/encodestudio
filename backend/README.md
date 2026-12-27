@@ -46,6 +46,8 @@ Local settings and secrets live in `.dev.vars` at the repo root (gitignored). It
 | `GET` | `/api/leads/:id/related/` | staff | Other leads with the same email or phone |
 | `POST` | `/api/leads/:id/resend_emails/` | staff | Resend confirmation + admin emails |
 | `GET` / `POST` / `PATCH` / `DELETE` | `/api/tasks/` | staff | Follow-ups (`?scope=mine&state=open|done&lead=`), plus `/summary/` |
+| `GET` | `/api/prospects/`, `/searches/` | staff | Businesses found on OpenStreetMap (`?status=new|approved|rejected&area=&category=&search=&page=`); filter options and search history |
+| `POST` | `/api/prospects/search/`, `/:id/approve/`, `/:id/reject/`, `/:id/restore/` | staff | Search one `{ area, category }` now; turn a prospect into a lead; hide it; undo a rejection |
 | `GET` / `POST` / `PATCH` | `/api/users/` | staff / admin | Team members (admins add, edit, deactivate) |
 | `GET` | `/api/analytics/?from=&to=&tz=` | staff | KPIs, trend, funnel, breakdowns, heatmap, activity feed |
 | `GET` / `POST` | `/api/invoices/` | staff | List (`?status=draft|outstanding|overdue|paid|void&search=&lead=`); create a draft (`lead_id` fills the client from the lead) |
@@ -103,6 +105,25 @@ Instead, set the profile's website link to
 that link get the source *Google Business Profile*. `utm_source=facebook` or `instagram`
 does the same for links on the Meta pages. Calls and WhatsApp messages from the profile
 still have to be added by hand.
+
+## Prospect finder
+
+`src/prospects.js` looks for Delhi NCR businesses on OpenStreetMap that have a phone number or
+email but no website, and lists them on the portal's **Prospects** page. It never contacts anyone.
+
+- A cron trigger (`wrangler.jsonc`, 9:00 in India) searches one area and category a day, taking the
+  one that has waited longest, so all 42 combinations come round every six weeks. Staff can also search one
+  from the page, at most once an hour each. Searches are kept small, and the filtering is done by
+  the map server, to stay near the free plan's 10 ms of CPU per run.
+- Chains, government bodies and businesses already in the CRM (same phone or email) are skipped.
+  Businesses whose only "website" is a social or directory page are kept.
+- The score (0-100) comes from `scoreProspect`: category, contact details and how recently the
+  listing was edited. A missing website means none is *listed*; the business may still have one.
+- Approving creates a lead with the source *Prospecting*. Reviewed prospects never come back.
+- The data is (c) OpenStreetMap contributors under the ODbL, so the page has to keep its credit.
+- Searches use the free public Overpass server, which is sometimes busy. `OVERPASS_URL` points to
+  another server or a local mock. Test the cron locally with
+  `curl "http://localhost:8000/cdn-cgi/handler/scheduled"`.
 
 ## Invoicing
 

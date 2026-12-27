@@ -153,6 +153,13 @@ export const createTask = (data) => request("/tasks/", { method: "POST", body: d
 export const updateTask = (id, patch) => request(`/tasks/${id}/`, { method: "PATCH", body: patch });
 export const deleteTask = (id) => request(`/tasks/${id}/`, { method: "DELETE" });
 
+// ---- Prospects (businesses found on OpenStreetMap)
+export const fetchProspects = (params) => request(`/prospects/${qs(params)}`);
+export const fetchProspectSearches = () => request("/prospects/searches/");
+export const searchProspects = (area, category) => request("/prospects/search/", { method: "POST", body: { area, category } });
+/** action: approve | reject | restore */
+export const reviewProspect = (id, action) => request(`/prospects/${id}/${action}/`, { method: "POST" });
+
 // ---- Team
 export const fetchUsers = () => request("/users/");
 export const createUser = (data) => request("/users/", { method: "POST", body: data });

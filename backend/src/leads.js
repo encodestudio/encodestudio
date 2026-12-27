@@ -23,6 +23,7 @@ export const SOURCES = {
   social: "Social media",
   event: "Event",
   walk_in: "Walk-in",
+  prospecting: "Prospecting",
   other: "Other",
 };
 

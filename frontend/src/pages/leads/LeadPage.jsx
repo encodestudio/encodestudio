@@ -717,15 +717,18 @@ export default function LeadPage() {
             </Card>
           )}
 
-          <Card title="Emails">
-            <div className="space-y-1 text-xs text-encode-grey">
-              <p>Confirmation to lead: {lead.confirmation_email_sent_at ? `sent ${formatDate(lead.confirmation_email_sent_at, true)}` : "not sent"}</p>
-              <p>Team notification: {lead.admin_notification_sent_at ? `sent ${formatDate(lead.admin_notification_sent_at, true)}` : "not sent"}</p>
-            </div>
-            <button onClick={handleResend} disabled={resending} className="btn-secondary mt-3 !px-4 !py-2 text-xs disabled:opacity-50">
-              <Send size={13} /> {resending ? "Sending..." : "Resend both"}
-            </button>
-          </Card>
+          {/* These thank people for an enquiry, which a prospect never made. */}
+          {lead.source !== "prospecting" && (
+            <Card title="Emails">
+              <div className="space-y-1 text-xs text-encode-grey">
+                <p>Confirmation to lead: {lead.confirmation_email_sent_at ? `sent ${formatDate(lead.confirmation_email_sent_at, true)}` : "not sent"}</p>
+                <p>Team notification: {lead.admin_notification_sent_at ? `sent ${formatDate(lead.admin_notification_sent_at, true)}` : "not sent"}</p>
+              </div>
+              <button onClick={handleResend} disabled={resending} className="btn-secondary mt-3 !px-4 !py-2 text-xs disabled:opacity-50">
+                <Send size={13} /> {resending ? "Sending..." : "Resend both"}
+              </button>
+            </Card>
+          )}
 
           {related.length > 0 && (
             <Card title={`Other enquiries from this person (${related.length})`} bodyClassName="p-3">
