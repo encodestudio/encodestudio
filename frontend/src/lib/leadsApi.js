@@ -176,6 +176,8 @@ export const addInvoicePayment = (id, data) => request(`/invoices/${id}/payments
 export const deleteInvoicePayment = (id, paymentId) =>
   request(`/invoices/${id}/payments/${paymentId}/`, { method: "DELETE" });
 export const fetchInvoiceSettings = () => request("/invoices/settings/");
+/** → { branch }, null when no branch has that IFSC. */
+export const lookupIfsc = (code) => request(`/invoices/ifsc/${encodeURIComponent(code)}/`);
 export const saveInvoiceSettings = (data) => request("/invoices/settings/", { method: "PUT", body: data });
 
 /** Client-facing view of an issued invoice (no login). */

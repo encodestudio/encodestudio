@@ -64,6 +64,9 @@ export function loadConfig(env) {
       enabled: Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET),
     },
 
+    // Public IFSC lookup (src/ifsc.js); no key. IFSC_API_BASE is for local mocks.
+    ifscApiBase: (env.IFSC_API_BASE || "https://ifsc.razorpay.com").replace(/\/+$/, ""),
+
     // Meta lead forms (src/meta.js). Secrets come from `wrangler secret put`.
     // META_API_BASE is for local mocks.
     meta: {

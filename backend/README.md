@@ -54,6 +54,7 @@ Local settings and secrets live in `.dev.vars` at the repo root (gitignored). It
 | `POST` / `DELETE` | `/api/invoices/:id/payments/[:paymentId/]` | staff | Record or remove a payment |
 | `GET` | `/api/invoices/summary/` | staff | Outstanding, overdue, received this month, invoiced this FY |
 | `GET` / `PUT` | `/api/invoices/settings/` | staff / admin | Business details, bank/UPI, numbering and defaults |
+| `GET` | `/api/invoices/ifsc/:code/` | staff | The bank branch an IFSC belongs to, or `null` |
 | `GET` | `/api/public/invoices/:token` | public (token) | The client's copy of an issued invoice |
 | `POST` | `/api/invoices/:id/payment-link/`, `/payment-link/sync/` | staff | Create/refresh the Razorpay link; pull payments made on it |
 | `POST` | `/api/public/invoices/:token/razorpay-return` | public (Razorpay signature) | Confirms a payment when Razorpay redirects the client back |
@@ -122,6 +123,20 @@ with business details in `invoice_settings`. The rules follow Indian GST practic
   that needs no login. Clients download a PDF through the browser's print dialog. Sending
   emails that link through the same Gmail SMTP, CC'ing `ADMIN_EMAIL`.
 - Issuing, sending, payments and voids are logged on the linked lead's timeline.
+
+### Bank and UPI details
+
+`frontend/src/lib/bankDetails.js` holds the rules, shared by the settings form and the API.
+
+- **Bank:** picked from `frontend/src/lib/banks.json`, built from Razorpay's open-source copy of
+  the RBI and NPCI lists. Refresh it with `node frontend/scripts/update-banks.mjs`.
+- **IFSC:** looked up in the public API for the same dataset (`src/ifsc.js`), when typed and again
+  on save. An unknown code is rejected; if the service is down, only the format is checked.
+- **Account number:** 9–18 digits. For a few banks the form also warns about an unusual length.
+  This doesn't prove the account exists.
+- **UPI ID:** format only. The form shows a QR code so the admin can see the registered name in
+  their own UPI app. Automatic checks need a paid service: Razorpay's `validate/vpa` belongs to the
+  retired UPI Collect flow, and RazorpayX's needs fixed server IPs, which Workers don't have.
 
 ### Razorpay payment links
 
