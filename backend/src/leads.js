@@ -208,7 +208,7 @@ export async function markEmailSent(id, column) {
 }
 
 // Activity types that count as reaching out to the lead.
-export const CONTACT_ACTIVITY_TYPES = ["call", "email", "meeting"];
+export const CONTACT_ACTIVITY_TYPES = ["call", "email", "whatsapp", "meeting"];
 
 /** Statements that record an activity and bump the lead's activity timestamps.
  *  Returned unexecuted so callers can batch several leads into one round trip. */

@@ -48,6 +48,7 @@ Local settings and secrets live in `.dev.vars` at the repo root (gitignored). It
 | `GET` / `POST` / `PATCH` / `DELETE` | `/api/tasks/` | staff | Follow-ups (`?scope=mine&state=open|done&lead=`), plus `/summary/` |
 | `GET` | `/api/prospects/`, `/searches/` | staff | Businesses found on OpenStreetMap (`?status=new|approved|rejected&area=&category=&search=&page=`); filter options and search history |
 | `POST` | `/api/prospects/search/`, `/:id/approve/`, `/:id/reject/`, `/:id/restore/` | staff | Search one `{ area, category }` now; turn a prospect into a lead; hide it; undo a rejection |
+| `POST` / `GET` | `/api/prospects/:id/check/`, `/lead/:leadId/` | staff | Check its website now; the prospect a lead came from |
 | `GET` / `POST` / `PATCH` | `/api/prospects/places/` | staff | Look up a city (`?q=`); add one `{ place }`; `{ place, daily }` includes it in the daily search or not |
 | `GET` / `POST` / `PATCH` | `/api/users/` | staff / admin | Team members (admins add, edit, deactivate) |
 | `GET` | `/api/analytics/?from=&to=&tz=` | staff | KPIs, trend, funnel, breakdowns, heatmap, activity feed |
@@ -110,7 +111,8 @@ still have to be added by hand.
 ## Prospect finder
 
 `src/prospects.js` looks for businesses on OpenStreetMap, in any city in the world, that have a phone number or
-email but no website, and lists them on the portal's **Prospects** page. It never contacts anyone.
+email and either no website or a poor one, and lists them on the portal's **Prospects** page. It never
+contacts anyone.
 
 - Places are rows in `prospect_area`. Staff add cities or districts from the page (`src/places.js`
   looks them up in Nominatim). States and countries are refused because they are too big to search.
@@ -123,11 +125,19 @@ email but no website, and lists them on the portal's **Prospects** page. It neve
   Businesses whose only "website" is a social or directory page are kept.
 - The score (0-100) comes from `scoreProspect`: category, contact details and how recently the
   listing was edited. A missing website means none is *listed*; the business may still have one.
+- **Website checks** (`src/sites.js`) run every two minutes, two businesses at a time, reading only
+  the home page. Businesses that list a website stay hidden (`checking`) until then, and become
+  `skipped` if it's fine. For the rest it tries the domain of their email address, and
+  `<name>.com` or the local ending, which counts only if the page shows the same phone or email.
+- A blocked, refused or timed-out check is "unclear", never "broken", because many sites refuse
+  Cloudflare. Local dev reports dead domains as unclear too: only Cloudflare returns 530 and 526.
+- **Drafts** (`frontend/src/lib/prospectMessage.js`) are templates filled in from the check. They open
+  in the user's own email app or WhatsApp; the CRM sends nothing, and logs only what staff confirm.
 - Approving creates a lead with the source *Prospecting*. Reviewed prospects never come back.
 - The data is (c) OpenStreetMap contributors under the ODbL, so the page has to keep its credit.
 - The main Overpass address, overpass-api.de, refuses connections from Cloudflare (errors 521 and
   522), so searches use its two servers directly, then a mirror. `OVERPASS_URLS` replaces the list. Test the cron locally with
-  `curl "http://localhost:8000/cdn-cgi/handler/scheduled"`.
+  `curl "http://localhost:8000/cdn-cgi/handler/scheduled?cron=30+3+*+*+*"`.
 
 ## Invoicing
 

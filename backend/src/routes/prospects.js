@@ -4,12 +4,14 @@ import { requireStaff } from "../auth.js";
 import { createLead } from "../leads.js";
 import { CATEGORIES, SearchError, runSearch } from "../prospects.js";
 import { addPlace, findPlaces, getPlace, listPlaces } from "../places.js";
+import { checkProspect } from "../sites.js";
 
 // Businesses found on OpenStreetMap, waiting to be approved as leads or rejected.
 const router = new Hono({ strict: false });
 router.use(requireStaff);
 
-const STATUSES = ["new", "approved", "rejected"];
+// "checking" prospects list a website that hasn't been looked at yet; they have no tab.
+const STATUSES = ["new", "approved", "rejected", "skipped"];
 const PAGE_SIZE = 25;
 const SEARCH_FIELDS = ["p.name", "p.kind", "p.address", "p.phone", "p.email"];
 const NOT_FOUND = { detail: "Prospect not found." };
@@ -28,6 +30,11 @@ function toJson(p) {
     email: p.email,
     address: p.address,
     social_url: p.social_url,
+    website: p.website,
+    site_state: p.site_state,
+    site_issues: JSON.parse(p.site_issues),
+    category_key: p.category,
+    country: p.area_country || "",
     osm_url: osmUrl(p.osm_id),
     score: p.score,
     score_factors: JSON.parse(p.score_factors),
@@ -41,7 +48,7 @@ function toJson(p) {
 }
 
 const PROSPECT_SELECT = `
-  SELECT p.*, a.label AS area_label, ${userNameSql("u")} AS reviewer_name
+  SELECT p.*, a.label AS area_label, a.country AS area_country, ${userNameSql("u")} AS reviewer_name
   FROM prospect p
   LEFT JOIN prospect_area a ON a.id = p.area
   LEFT JOIN auth_user u ON u.id = p.reviewed_by`;
@@ -60,7 +67,7 @@ async function move(id, from, to, userId) {
   return affectedRows > 0;
 }
 
-// GET /api/prospects/?status=new|approved|rejected&area=&category=&search=&page=
+// GET /api/prospects/?status=new|approved|rejected|skipped&site=none|weak&area=&category=&search=&page=
 router.get("/", async (c) => {
   const q = c.req.query();
   const status = STATUSES.includes(q.status) ? q.status : "new";
@@ -71,13 +78,15 @@ router.get("/", async (c) => {
     where.push(`p.${field} = ?`);
     params.push(q[field]);
   }
+  if (q.site === "weak") where.push("p.site_state = 'weak'");
+  if (q.site === "none") where.push("p.website = ''");
   for (const term of (q.search || "").trim().split(/\s+/).filter(Boolean).slice(0, 8)) {
     where.push(`(${SEARCH_FIELDS.map((f) => `${f} LIKE ? ESCAPE '\\'`).join(" OR ")})`);
     params.push(...SEARCH_FIELDS.map(() => `%${term.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`));
   }
   const filters = where.length ? where.join(" AND ") : "1";
 
-  const counts = Object.fromEntries(STATUSES.map((s) => [s, 0]));
+  const counts = { checking: 0, ...Object.fromEntries(STATUSES.map((s) => [s, 0])) };
   for (const row of await query(`SELECT p.status, COUNT(*) AS n FROM prospect p WHERE ${filters} GROUP BY p.status`, params)) {
     counts[row.status] = row.n;
   }
@@ -149,6 +158,20 @@ router.post("/search", async (c) => {
   return orLookupError(c, () => runSearch(place, category));
 });
 
+// GET /api/prospects/lead/:leadId/ — the prospect a lead came from, or null; used to draft a message.
+router.get("/lead/:leadId", async (c) => {
+  const rows = await query(`${PROSPECT_SELECT} WHERE p.lead_id = ?`, [Number(c.req.param("leadId")) || 0]);
+  return c.json(rows[0] ? toJson(rows[0]) : null);
+});
+
+// POST /api/prospects/:id/check/ — look at its website now.
+router.post("/:id/check", async (c) => {
+  const prospect = await getProspect(c);
+  if (!prospect) return c.json(NOT_FOUND, 404);
+  await checkProspect(prospect, prospect.area_country || "");
+  return c.json(toJson(await getProspect(c)));
+});
+
 // POST /api/prospects/:id/approve/ — turn it into a lead. Nothing is sent to the business.
 router.post("/:id/approve", async (c) => {
   const user = c.get("user");
@@ -158,7 +181,8 @@ router.post("/:id/approve", async (c) => {
   try {
     const { name, phone, email, kind, address, social_url, osm_id } = prospect;
     const notes = [
-      `${kind || CATEGORIES[prospect.category]?.label} in ${prospect.area_label || prospect.area}, with no website listed on OpenStreetMap.`,
+      `${kind || CATEGORIES[prospect.category]?.label} in ${prospect.area_label || prospect.area}, ${prospect.website ? "found" : "with no website listed"} on OpenStreetMap.`,
+      prospect.website && `Website: ${prospect.website}`,
       address && `Address: ${address}`,
       social_url && `Social page: ${social_url}`,
       `Map listing: ${osmUrl(osm_id)} (© OpenStreetMap contributors)`,
@@ -181,12 +205,12 @@ router.post("/:id/approve", async (c) => {
 });
 
 // POST /api/prospects/:id/reject/ — hide it for good; later searches skip it.
-// POST /api/prospects/:id/restore/ — undo a rejection.
-for (const [action, from, to] of [["reject", "new", "rejected"], ["restore", "rejected", "new"]]) {
+// POST /api/prospects/:id/restore/ — put a rejected or skipped one up for review.
+for (const [action, from, to] of [["reject", ["new"], "rejected"], ["restore", ["rejected", "skipped"], "new"]]) {
   router.post(`/:id/${action}`, async (c) => {
     const prospect = await getProspect(c);
     if (!prospect) return c.json(NOT_FOUND, 404);
-    if (!(await move(prospect.id, from, to, c.get("user").id))) return c.json(ALREADY_REVIEWED, 409);
+    if (!from.includes(prospect.status) || !(await move(prospect.id, prospect.status, to, c.get("user").id))) return c.json(ALREADY_REVIEWED, 409);
     return c.json({ status: to });
   });
 }

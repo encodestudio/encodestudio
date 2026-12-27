@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Mail,
   MailCheck,
+  MessageCircle,
   MessageSquare,
   Pencil,
   Phone,
@@ -25,6 +26,7 @@ const TYPES = {
   note: { icon: MessageSquare, tone: "bg-amber-50 text-amber-700", verb: "added a note" },
   call: { icon: Phone, tone: "bg-green-50 text-green-700", verb: "logged a call" },
   email: { icon: Mail, tone: "bg-violet-50 text-violet-700", verb: "logged an email" },
+  whatsapp: { icon: MessageCircle, tone: "bg-green-50 text-green-700", verb: "logged a WhatsApp message" },
   meeting: { icon: Users, tone: "bg-sky-50 text-sky-700", verb: "logged a meeting" },
   status_change: { icon: ArrowRightLeft, tone: "bg-black text-white", verb: "moved the lead" },
   assignment: { icon: UserPlus, tone: "bg-encode-soft text-black", verb: "changed the owner" },
@@ -72,7 +74,7 @@ function describe(a) {
 export default function ActivityItem({ activity: a, compact = false, onDelete }) {
   const meta = TYPES[a.type] || TYPES.field_update;
   const Icon = meta.icon;
-  const showBody = ["note", "call", "email", "meeting"].includes(a.type) || (a.type === "status_change" && a.body);
+  const showBody = ["note", "call", "email", "whatsapp", "meeting"].includes(a.type) || (a.type === "status_change" && a.body);
   const system = !a.user;
   return (
     <li className="group flex gap-3">

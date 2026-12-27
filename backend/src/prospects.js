@@ -2,8 +2,9 @@ import { config } from "./config.js";
 import { NOW, query } from "./db.js";
 import { EMAIL_RE, LEAD_TABLE } from "./leads.js";
 
-// Finds businesses anywhere in the world on OpenStreetMap that have contact details but no
-// website, and scores them for the portal's Prospects page. Nobody is contacted.
+// Finds businesses anywhere in the world on OpenStreetMap that have contact details, and scores
+// them for the portal's Prospects page. Those that list a website wait for src/sites.js to look
+// at it first. Nobody is contacted.
 
 // `points`: how much a website usually matters to this kind of business (a judgement call).
 export const CATEGORIES = {
@@ -78,9 +79,8 @@ const KIND_TAGS = Object.fromEntries(
   ]),
 );
 // Pages that don't count as a business having its own website.
-const SOCIAL_SITES = "facebook|instagram|business.site|sites.google|linktr.ee|wa.me|whatsapp|justdial|indiamart";
-const SOCIAL = new RegExp(SOCIAL_SITES.replaceAll(".", "\\."), "i");
-const FREE_EMAIL = /@(gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|gmx|web|qq|163|naver|yandex|btinternet|orange|wanadoo|libero|rediffmail|rediff|icloud|me|aol|proton|protonmail|zoho)(mail)?\.[a-z.]+$/i;
+export const SOCIAL = /facebook|instagram|business\.site|sites\.google|linktr\.ee|wa\.me|whatsapp|justdial|indiamart/i;
+export const FREE_EMAIL = /@(gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|gmx|web|qq|163|naver|yandex|btinternet|orange|wanadoo|libero|rediffmail|rediff|icloud|me|aol|proton|protonmail|zoho)(mail)?\.[a-z.]+$/i;
 // Government clinics, schools and offices in India, which rarely have operator:type.
 const INDIAN_PUBLIC_NAME =
   /\b(govt|government|sarvodaya|municipal|mcd|ndmc|nagar nigam|mohalla clinic|cghs|esic?|dgehs|dispensary|p\.?h\.?c|u\.?p\.?h\.?c|kendriya|navodaya|police|railway|primary (school|health)|health centre|charitable)\b/i;
@@ -90,22 +90,21 @@ export class SearchError extends Error {}
 // Listings read per search. More than this risks the free plan's CPU limit, so big cities take several.
 export const BATCH = 250;
 
-/** Overpass query for the next batch. It drops chains, public bodies and businesses with a
- *  website, which leaves the Worker far less to parse. `after` is the last listing already read. */
+/** Overpass query for the next batch. It drops chains and public bodies, which leaves the
+ *  Worker less to parse. `after` is the last listing already read. */
 export function searchQuery(place, category, after = "") {
   const filters =
     '["name"][~"^(contact:)?(phone|mobile|email)$"~"."][!"brand"][!"brand:wikidata"]' +
     '["operator:type"!~"government|public|ngo|religious"]';
   const within = `${place.osm_area ? "(area.a)" : ""}${place.bbox ? `(${place.bbox})` : ""}`;
   const kinds = Object.entries(CATEGORIES[category].tags).map(([key, values]) => `nwr${within}["${key}"~"^(${values})$"]${filters};`);
-  const ownSite = ["website", "contact:website", "url"].map((key) => `nwr.found["${key}"]["${key}"!~"${SOCIAL_SITES}",i];`);
   // Results come sorted: nodes, then ways, then relations, each by id.
   const types = ["node", "way", "relation"];
   const [type, id] = after.split("/");
   const rest = types.slice(Math.max(0, types.indexOf(type))).map((t) => `${t}.all${t === type ? `(if:id()>${Number(id)})` : ""};`);
   return (
-    `[out:json][timeout:50];${place.osm_area ? `area(${place.osm_area})->.a;` : ""}(${kinds.join("")})->.found;` +
-    `(${ownSite.join("")})->.site;(.found; - .site;)->.all;(${rest.join("")});out meta center ${BATCH};`
+    `[out:json][timeout:50];${place.osm_area ? `area(${place.osm_area})->.a;` : ""}(${kinds.join("")})->.all;` +
+    `(${rest.join("")});out meta center ${BATCH};`
   );
 }
 
@@ -145,6 +144,20 @@ function socialUrl(tags) {
   return "";
 }
 
+/** The business's own website, or "" when it lists none (or only a social page). */
+function websiteUrl(tags) {
+  for (const value of values(tags, "website", "contact:website", "url")) {
+    if (SOCIAL.test(value)) continue;
+    try {
+      const url = new URL(/^https?:\/\//i.test(value) ? value : `http://${value}`);
+      if (/^[a-z0-9.-]+\.[a-z][a-z0-9-]+$/i.test(url.hostname) && !url.port && !url.username) return url.href.slice(0, 500);
+    } catch {
+      // Not an address.
+    }
+  }
+  return "";
+}
+
 function address(tags) {
   if (tags["addr:full"]) return tags["addr:full"];
   const street = [tags["addr:housenumber"], tags["addr:street"]].filter(Boolean).join(" ");
@@ -152,18 +165,26 @@ function address(tags) {
   return [...new Set(parts)].filter(Boolean).join(", ");
 }
 
+// Website problems that mean there is effectively no website.
+const BROKEN = ["dead_domain", "error", "not_found", "placeholder"];
+
 /** 0–100: how likely the business is to want a website, and how easy it is to reach. */
 export function scoreProspect(p, country, now = Date.now()) {
   const factors = [];
   const add = (points, label) => points && factors.push({ points, label });
-  add(30, "No website listed");
-  add(p.social_url ? 15 : 0, "Has a social or directory page instead");
+  if (p.site_state === "weak") {
+    const broken = p.issues.some((issue) => BROKEN.includes(issue));
+    add(broken ? 35 : Math.min(30, 15 + 5 * p.issues.length), broken ? "Website isn't working" : "Website needs work");
+  } else if (p.site_state === "good") add(0);
+  else if (p.site_state === "unclear") add(10, "May already have a website");
+  else add(p.site_state === "none" ? 35 : 30, p.site_state === "none" ? "No website found" : "No website listed");
+  add(p.social_url && !p.website ? 15 : 0, "Has a social or directory page instead");
   add(CATEGORIES[p.category].points, CATEGORIES[p.category].label);
   // Indian landlines score less than mobiles; elsewhere the two can't be told apart.
   const landline = country === "IN" && !isIndianMobile(p.phone_key, country);
   add(!p.phone ? 0 : landline ? 5 : 10, landline ? "Landline number" : country === "IN" ? "Mobile number" : "Phone number");
   add(p.email ? 10 : 0, "Email address");
-  add(p.email && !FREE_EMAIL.test(p.email) ? -25 : 0, "Email on its own domain, so it may have a website");
+  add(!p.site_state && !p.website && p.email && !FREE_EMAIL.test(p.email) ? -25 : 0, "Email on its own domain, so it may have a website");
   add(p.address ? 5 : 0, "Address");
   const years = p.osm_updated_at ? (now - Date.parse(p.osm_updated_at)) / (365 * 86_400_000) : Infinity;
   add(years < 1 ? 10 : years < 3 ? 5 : 0, years < 1 ? "Listing edited in the past year" : "Listing edited in the past 3 years");
@@ -182,6 +203,7 @@ export function toProspect(element, place, category) {
 
   const [kindKey] = KIND_TAGS[category].find(([k, allowed]) => allowed.has(tags[k])) || [];
   const kind = (tags[kindKey] || "").replace(/_/g, " ");
+  const website = websiteUrl(tags);
   const prospect = {
     osm_id: `${element.type}/${element.id}`,
     name: name.slice(0, 150),
@@ -194,6 +216,8 @@ export function toProspect(element, place, category) {
     address: address(tags).slice(0, 300),
     social_url: socialUrl(tags).slice(0, 500),
     osm_updated_at: element.timestamp || null,
+    website,
+    status: website ? "checking" : "new",
   };
   const { score, factors } = scoreProspect(prospect, place.country);
   return { ...prospect, score, score_factors: JSON.stringify(factors) };
@@ -239,10 +263,11 @@ async function fetchElements(place, category, after) {
 
 const COLUMNS = [
   "osm_id", "name", "area", "category", "kind", "phone", "phone_key", "email", "address", "social_url",
-  "score", "score_factors", "osm_updated_at",
+  "score", "score_factors", "osm_updated_at", "website", "status",
 ];
 
-/** Stores new prospects and refreshes unreviewed ones. Reviewed ones never change. Returns how many are new. */
+/** Stores new prospects and refreshes those not yet reviewed or checked. Returns how many are
+ *  new: `added` can be reviewed now, `checking` have a website to look at first. */
 async function saveProspects(found) {
   const createdAt = new Date();
   // The rows go in as one JSON parameter: D1 caps bound parameters and queries per request.
@@ -255,11 +280,14 @@ async function saveProspects(found) {
        WHERE p.phone_key <> '' AND p.phone_key = j.value ->> '$.phone_key' AND p.osm_id <> j.value ->> '$.osm_id'
      )
      ON CONFLICT (osm_id) DO UPDATE SET ${COLUMNS.slice(1).map((c) => `${c} = excluded.${c}`).join(", ")}
-     WHERE prospect.status = 'new'`,
+     WHERE prospect.status IN ('new', 'checking') AND prospect.checked_at IS NULL`,
     [createdAt, JSON.stringify(found)],
   );
-  const [{ added }] = await query("SELECT COUNT(*) AS added FROM prospect WHERE created_at = ?", [createdAt]);
-  return added;
+  const [counts] = await query(
+    "SELECT COUNT(*) AS total, COALESCE(SUM(status = 'checking'), 0) AS checking FROM prospect WHERE created_at = ?",
+    [createdAt],
+  );
+  return { added: counts.total - counts.checking, checking: counts.checking };
 }
 
 async function search(place, category, after) {
@@ -282,7 +310,7 @@ async function search(place, category, after) {
   return {
     checked: elements.length,
     matched: found.length,
-    added: found.length ? await saveProspects(found) : 0,
+    ...(found.length ? await saveProspects(found) : { added: 0, checking: 0 }),
     resumeAfter: last ? `${last.type}/${last.id}` : "",
   };
 }
