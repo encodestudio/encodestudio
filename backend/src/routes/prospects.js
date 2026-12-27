@@ -2,7 +2,8 @@ import { Hono } from "hono";
 import { NOW, now, query, userNameSql } from "../db.js";
 import { requireStaff } from "../auth.js";
 import { createLead } from "../leads.js";
-import { AREAS, CATEGORIES, SearchError, runSearch } from "../prospects.js";
+import { CATEGORIES, SearchError, runSearch } from "../prospects.js";
+import { addPlace, findPlaces, getPlace, listPlaces } from "../places.js";
 
 // Businesses found on OpenStreetMap, waiting to be approved as leads or rejected.
 const router = new Hono({ strict: false });
@@ -20,7 +21,7 @@ function toJson(p) {
   return {
     id: p.id,
     name: p.name,
-    area: AREAS[p.area]?.label || p.area,
+    area: p.area_label || p.area,
     category: CATEGORIES[p.category]?.label || p.category,
     kind: p.kind,
     phone: p.phone,
@@ -39,8 +40,14 @@ function toJson(p) {
   };
 }
 
+const PROSPECT_SELECT = `
+  SELECT p.*, a.label AS area_label, ${userNameSql("u")} AS reviewer_name
+  FROM prospect p
+  LEFT JOIN prospect_area a ON a.id = p.area
+  LEFT JOIN auth_user u ON u.id = p.reviewed_by`;
+
 async function getProspect(c) {
-  const rows = await query("SELECT * FROM prospect WHERE id = ?", [Number(c.req.param("id")) || 0]);
+  const rows = await query(`${PROSPECT_SELECT} WHERE p.id = ?`, [Number(c.req.param("id")) || 0]);
   return rows[0] || null;
 }
 
@@ -77,8 +84,7 @@ router.get("/", async (c) => {
   const pages = Math.max(1, Math.ceil(counts[status] / PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, Math.trunc(Number(q.page)) || 1));
   const rows = await query(
-    `SELECT p.*, ${userNameSql("u")} AS reviewer_name
-     FROM prospect p LEFT JOIN auth_user u ON u.id = p.reviewed_by
+    `${PROSPECT_SELECT}
      WHERE ${filters} AND p.status = ?
      ORDER BY ${status === "new" ? "p.score DESC" : "p.reviewed_at DESC"}, p.id LIMIT ? OFFSET ?`,
     [...params, status, PAGE_SIZE, (page - 1) * PAGE_SIZE],
@@ -86,31 +92,61 @@ router.get("/", async (c) => {
   return c.json({ counts, page, pages, results: rows.map(toJson) });
 });
 
-// GET /api/prospects/searches/ — filter options, and when each area and category was last searched.
+// Map and place lookups fail now and then; say why instead of a generic 500.
+async function orLookupError(c, work) {
+  try {
+    return c.json(await work());
+  } catch (err) {
+    if (!(err instanceof SearchError)) throw err;
+    return c.json({ detail: err.message }, 502);
+  }
+}
+
+const placeJson = (p) => ({ value: p.id, label: p.label, daily: Boolean(p.daily) });
+
+// GET /api/prospects/searches/ — filter options, and when each place and category was last searched.
 router.get("/searches", async (c) => {
-  const options = (items) => Object.entries(items).map(([value, { label }]) => ({ value, label }));
+  const categories = Object.entries(CATEGORIES).map(([value, { label }]) => ({ value, label }));
   const searches = await query("SELECT * FROM prospect_search ORDER BY last_attempt_at DESC");
-  return c.json({ areas: options(AREAS), categories: options(CATEGORIES), searches });
+  return c.json({ areas: (await listPlaces()).map(placeJson), categories, searches });
+});
+
+// GET /api/prospects/places/?q=Dubai — cities and districts anywhere in the world.
+router.get("/places", (c) => {
+  const q = (c.req.query("q") || "").trim().slice(0, 100);
+  return q.length < 2 ? c.json([]) : orLookupError(c, async () => (await findPlaces(q)).map(({ id, label }) => ({ value: id, label })));
+});
+
+// POST /api/prospects/places/ { place: "relation/123" } — add one to the search list.
+router.post("/places", (c) =>
+  orLookupError(c, async () => {
+    const place = await addPlace(String(c.get("body").place ?? ""));
+    if (!place) throw new SearchError("That place can't be searched. Choose a city or district.");
+    return placeJson(place);
+  }),
+);
+
+// PATCH /api/prospects/places/ { place, daily } — include it in the daily search, or not.
+router.patch("/places", async (c) => {
+  const { place, daily } = c.get("body");
+  if (typeof daily !== "boolean" || !(await getPlace(place))) return c.json({ detail: "Place not found." }, 404);
+  await query("UPDATE prospect_area SET daily = ? WHERE id = ?", [daily, place]);
+  return c.json(placeJson(await getPlace(place)));
 });
 
 // POST /api/prospects/search/ { area, category } — search now instead of waiting for the daily job.
 router.post("/search", async (c) => {
   const { area, category } = c.get("body");
-  if (!Object.hasOwn(AREAS, area) || !Object.hasOwn(CATEGORIES, category)) {
-    return c.json({ detail: "Choose an area and a category." }, 400);
-  }
-  // The map changes slowly, and the search server is a free, shared one.
+  const place = await getPlace(area);
+  if (!place || !Object.hasOwn(CATEGORIES, category)) return c.json({ detail: "Choose a place and a category." }, 400);
+  // The map changes slowly, and the search servers are free, shared ones. Unread batches can go ahead.
   const recent = await query(
-    `SELECT 1 FROM prospect_search WHERE area = ? AND category = ? AND last_success_at > ${now("-1 hour")}`,
+    `SELECT 1 FROM prospect_search
+     WHERE area = ? AND category = ? AND resume_after = '' AND last_success_at > ${now("-1 hour")}`,
     [area, category],
   );
-  if (recent.length) return c.json({ detail: "This was searched in the last hour. Try another area or category." }, 429);
-  try {
-    return c.json(await runSearch(area, category));
-  } catch (err) {
-    if (!(err instanceof SearchError)) throw err;
-    return c.json({ detail: err.message }, 502);
-  }
+  if (recent.length) return c.json({ detail: "This was searched in the last hour. Try another place or category." }, 429);
+  return orLookupError(c, () => runSearch(place, category));
 });
 
 // POST /api/prospects/:id/approve/ — turn it into a lead. Nothing is sent to the business.
@@ -122,7 +158,7 @@ router.post("/:id/approve", async (c) => {
   try {
     const { name, phone, email, kind, address, social_url, osm_id } = prospect;
     const notes = [
-      `${kind || CATEGORIES[prospect.category]?.label} in ${AREAS[prospect.area]?.label}, with no website listed on OpenStreetMap.`,
+      `${kind || CATEGORIES[prospect.category]?.label} in ${prospect.area_label || prospect.area}, with no website listed on OpenStreetMap.`,
       address && `Address: ${address}`,
       social_url && `Social page: ${social_url}`,
       `Map listing: ${osmUrl(osm_id)} (© OpenStreetMap contributors)`,

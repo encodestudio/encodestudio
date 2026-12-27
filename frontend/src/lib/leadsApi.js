@@ -157,6 +157,10 @@ export const deleteTask = (id) => request(`/tasks/${id}/`, { method: "DELETE" })
 export const fetchProspects = (params) => request(`/prospects/${qs(params)}`);
 export const fetchProspectSearches = () => request("/prospects/searches/");
 export const searchProspects = (area, category) => request("/prospects/search/", { method: "POST", body: { area, category } });
+/** Cities and districts anywhere in the world matching the text. */
+export const findProspectPlaces = (q) => request(`/prospects/places/${qs({ q })}`);
+export const addProspectPlace = (place) => request("/prospects/places/", { method: "POST", body: { place } });
+export const setProspectPlaceDaily = (place, daily) => request("/prospects/places/", { method: "PATCH", body: { place, daily } });
 /** action: approve | reject | restore */
 export const reviewProspect = (id, action) => request(`/prospects/${id}/${action}/`, { method: "POST" });
 

@@ -67,8 +67,12 @@ export function loadConfig(env) {
     // Public IFSC lookup (src/ifsc.js); no key. IFSC_API_BASE is for local mocks.
     ifscApiBase: (env.IFSC_API_BASE || "https://ifsc.razorpay.com").replace(/\/+$/, ""),
 
-    // OpenStreetMap search for the prospect finder (src/prospects.js); free, no key.
-    overpassUrl: env.OVERPASS_URL || "https://overpass-api.de/api/interpreter",
+    // OpenStreetMap search for the prospect finder (src/prospects.js); free, no key. Tried in order.
+    // The usual overpass-api.de address refuses Cloudflare Workers; these are its two servers and a mirror.
+    overpassUrls: list(
+      env.OVERPASS_URLS,
+      "https://lz4.overpass-api.de/api/interpreter,https://z.overpass-api.de/api/interpreter,https://overpass.kumi.systems/api/interpreter",
+    ),
 
     // Meta lead forms (src/meta.js). Secrets come from `wrangler secret put`.
     // META_API_BASE is for local mocks.

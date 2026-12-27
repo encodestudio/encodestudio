@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, Check, ChevronLeft, ChevronRight, ExternalLink, Mail, Phone, Radar, RotateCcw, Search, X } from "lucide-react";
-import { fetchProspectSearches, fetchProspects, reviewProspect, searchProspects } from "../../lib/leadsApi.js";
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, ExternalLink, Mail, MapPin, Phone, Plus, Radar, RotateCcw, Search, X } from "lucide-react";
+import {
+  addProspectPlace,
+  fetchProspectSearches,
+  fetchProspects,
+  findProspectPlaces,
+  reviewProspect,
+  searchProspects,
+  setProspectPlaceDaily,
+} from "../../lib/leadsApi.js";
 import { PageHeader } from "./PortalLayout.jsx";
 import { usePortal } from "./PortalContext.jsx";
 import { EmptyState, Field, Modal, ScoreRing } from "./ui.jsx";
@@ -24,7 +32,85 @@ const OutLink = ({ href, children }) =>
 
 const Options = ({ items }) => items.map((o) => <option key={o.value} value={o.value}>{o.label}</option>);
 
-function SearchModal({ options, initial, onClose, onDone }) {
+/** Adds places to search, and chooses which ones the daily search covers. */
+function PlacesModal({ places, onChanged, onAdded, onClose }) {
+  const [text, setText] = useState("");
+  const [matches, setMatches] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const known = new Set(places.map((p) => p.value));
+
+  const run = async (work) => {
+    setBusy(true);
+    setError("");
+    try {
+      await work();
+    } catch (err) {
+      setError(err.message);
+    }
+    setBusy(false);
+  };
+  const find = (e) => {
+    e.preventDefault();
+    run(async () => setMatches(await findProspectPlaces(text.trim())));
+  };
+  const add = (match) =>
+    run(async () => {
+      const place = await addProspectPlace(match.value);
+      await onChanged();
+      onAdded(place);
+    });
+  const toggle = (place) =>
+    run(async () => {
+      await setProspectPlaceDaily(place.value, !place.daily);
+      await onChanged();
+    });
+
+  return (
+    <Modal title="Places" onClose={onClose}>
+      <form onSubmit={find} className="flex gap-2">
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Any city in the world, e.g. Dubai" className="input !py-2" aria-label="City or district" minLength={2} maxLength={100} required autoFocus />
+        <button type="submit" disabled={busy} className="btn-primary shrink-0 !px-4 !py-2 disabled:opacity-50">
+          <Search size={15} /> Find
+        </button>
+      </form>
+      {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+      {matches && (
+        <ul className="mt-3 divide-y divide-encode-border rounded-xl border border-encode-border">
+          {matches.length === 0 && <li className="px-3 py-2.5 text-sm text-encode-grey">No city or district found. States and countries are too big to search.</li>}
+          {matches.map((m) => (
+            <li key={m.value} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+              <span className="min-w-0 break-words">{m.label}</span>
+              {known.has(m.value) ? (
+                <span className="shrink-0 text-xs text-encode-grey">Added</span>
+              ) : (
+                <button onClick={() => add(m)} disabled={busy} className="btn-secondary shrink-0 !px-3 !py-1.5 text-xs disabled:opacity-50" aria-label={`Add ${m.label}`}>
+                  <Plus size={13} /> Add
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <h3 className="mt-6 text-sm font-semibold">Daily search</h3>
+      <p className="mt-1 text-xs text-encode-grey">
+        Each morning, one category in one of the ticked places is searched, taking turns. Fewer places means each comes round sooner.
+      </p>
+      <ul className="mt-2 max-h-64 overflow-y-auto">
+        {places.map((p) => (
+          <li key={p.value}>
+            <label className="flex cursor-pointer items-center gap-3 rounded-lg px-1 py-1.5 text-sm hover:bg-encode-soft">
+              <input type="checkbox" checked={p.daily} disabled={busy} onChange={() => toggle(p)} className="h-4 w-4 shrink-0 accent-black" />
+              {p.label}
+            </label>
+          </li>
+        ))}
+      </ul>
+    </Modal>
+  );
+}
+
+function SearchModal({ options, initial, onClose, onDone, onPlaces }) {
   const [area, setArea] = useState(initial.area || options.areas[0].value);
   const [category, setCategory] = useState(initial.category || options.categories[0].value);
   const [busy, setBusy] = useState(false);
@@ -46,19 +132,24 @@ function SearchModal({ options, initial, onClose, onDone }) {
   return (
     <Modal title="Search now" onClose={busy ? () => {} : onClose}>
       <form onSubmit={submit} className="space-y-4">
-        <Field label="Area">
-          <select value={area} onChange={(e) => setArea(e.target.value)} disabled={busy} className="input">
-            <Options items={options.areas} />
-          </select>
-        </Field>
+        <div>
+          <Field label="Place">
+            <select value={area} onChange={(e) => setArea(e.target.value)} disabled={busy} className="input">
+              <Options items={options.areas} />
+            </select>
+          </Field>
+          <button type="button" onClick={onPlaces} disabled={busy} className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-encode-blueDark hover:underline">
+            <Plus size={12} /> Add another city, anywhere in the world
+          </button>
+        </div>
         <Field label="Category">
           <select value={category} onChange={(e) => setCategory(e.target.value)} disabled={busy} className="input">
             <Options items={options.categories} />
           </select>
         </Field>
         <p className="text-xs text-encode-grey">
-          {last?.last_success_at ? `Last searched ${timeAgo(last.last_success_at)}.` : "Not searched yet."} One area and category is also searched
-          automatically every morning.
+          {last?.last_success_at ? `Last searched ${timeAgo(last.last_success_at)}.` : "Not searched yet."}
+          {last?.resume_after && " There are more listings: this search continues where the last one stopped."}
         </p>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <button type="submit" disabled={busy} className="btn-primary w-full justify-center disabled:opacity-50">
@@ -138,7 +229,8 @@ export default function ProspectsPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(null);
-  const [searching, setSearching] = useState(false);
+  const [modal, setModal] = useState(null); // "search" | "places"
+  const [picked, setPicked] = useState({}); // place and category to preselect in the search dialog
   const request = useRef(0); // ignores replies for filters we've left
 
   const loadOptions = useCallback(() => fetchProspectSearches().then(setOptions).catch((e) => setError(e.message)), []);
@@ -184,8 +276,9 @@ export default function ProspectsPage() {
   };
 
   const searchDone = (result, slice) => {
-    setSearching(false);
-    notify(result.added ? `${plural(result.added, "new prospect")} found` : "No new prospects found");
+    setModal(null);
+    notify(`${result.added ? plural(result.added, "new prospect") : "No new prospects"} found${result.more ? ". Search again for more" : ""}`);
+    setPicked(slice);
     setDraft("");
     setFilters({ status: "new", search: "", page: 1, ...slice });
     loadOptions();
@@ -197,8 +290,11 @@ export default function ProspectsPage() {
 
   return (
     <div>
-      <PageHeader title="Prospects" subtitle="Delhi NCR businesses with no website listed. Check each one, then approve it to make it a lead.">
-        <button onClick={() => setSearching(true)} disabled={!options.areas.length} className="btn-primary whitespace-nowrap !px-4 !py-2.5 disabled:opacity-50">
+      <PageHeader title="Prospects" subtitle="Businesses with no website listed. Approve one to make it a lead.">
+        <button onClick={() => setModal("places")} className="btn-secondary whitespace-nowrap !px-4 !py-2.5">
+          <MapPin size={15} /> Places
+        </button>
+        <button onClick={() => setModal("search")} disabled={!options.areas.length} className="btn-primary whitespace-nowrap !px-4 !py-2.5 disabled:opacity-50">
           <Radar size={15} /> Search now
         </button>
       </PageHeader>
@@ -221,8 +317,8 @@ export default function ProspectsPage() {
             <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-encode-grey" />
             <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Name, type, address..." className="input !py-2 !pl-9" aria-label="Search prospects" />
           </label>
-          <select value={filters.area} onChange={(e) => change({ area: e.target.value })} className="input !py-2" aria-label="Area">
-            <option value="">All areas</option>
+          <select value={filters.area} onChange={(e) => change({ area: e.target.value })} className="input !py-2" aria-label="Place">
+            <option value="">All places</option>
             <Options items={options.areas} />
           </select>
           <select value={filters.category} onChange={(e) => change({ category: e.target.value })} className="input !py-2" aria-label="Category">
@@ -274,7 +370,28 @@ export default function ProspectsPage() {
           }`}
       </p>
 
-      {searching && <SearchModal options={options} initial={filters} onClose={() => setSearching(false)} onDone={searchDone} />}
+      {modal === "search" && (
+        <SearchModal
+          options={options}
+          initial={{ area: filters.area || picked.area, category: filters.category || picked.category }}
+          onClose={() => setModal(null)}
+          onDone={searchDone}
+          onPlaces={() => setModal("places")}
+        />
+      )}
+      {modal === "places" && (
+        <PlacesModal
+          places={options.areas}
+          onChanged={loadOptions}
+          onAdded={(place) => {
+            // Straight on to searching the new place.
+            change({ area: "" });
+            setPicked({ area: place.value });
+            setModal("search");
+          }}
+          onClose={() => setModal(null)}
+        />
+      )}
     </div>
   );
 }
