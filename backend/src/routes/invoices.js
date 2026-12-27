@@ -3,6 +3,8 @@ import { NOW, prepare, query } from "../db.js";
 import { requireStaff } from "../auth.js";
 import { logActivity } from "../leads.js";
 import { sendInvoiceEmail } from "../emails.js";
+import { lookupIfsc } from "../ifsc.js";
+import { IFSC_RE } from "../../../frontend/src/lib/bankDetails.js";
 import { cancelPaymentLink, ensurePaymentLink, syncPaymentLink } from "../razorpay.js";
 import {
   INVOICE_SELECT,
@@ -67,12 +69,33 @@ async function refreshLink(invoiceId) {
 // GET /api/invoices/settings — business details printed on invoices.
 router.get("/settings", async (c) => c.json(await getSettings()));
 
+// GET /api/invoices/ifsc/:code — { branch }, null when no branch has that IFSC.
+router.get("/ifsc/:code", async (c) => {
+  const code = c.req.param("code").toUpperCase();
+  if (!IFSC_RE.test(code)) return c.json({ branch: null });
+  try {
+    return c.json({ branch: await lookupIfsc(code) });
+  } catch (err) {
+    console.warn(`Couldn't look up IFSC ${code}: ${err.message}`);
+    return c.json({ detail: "The IFSC lookup is unavailable right now." }, 502);
+  }
+});
+
 // PUT|PATCH /api/invoices/settings — admins only.
 async function saveSettings(c) {
   if (!c.get("user").is_superuser) return c.json({ detail: "Only admins can change invoice settings." }, 403);
   const body = c.get("body");
   const errors = {};
   const data = validateSettings(body, errors);
+
+  // A new IFSC has to exist. If the lookup is down, the format check has to do.
+  if (data.ifsc && !errors.ifsc && data.ifsc !== (await getSettings()).ifsc) {
+    try {
+      if (!(await lookupIfsc(data.ifsc))) errors.ifsc = ["No branch has this IFSC."];
+    } catch (err) {
+      console.warn(`Saved IFSC ${data.ifsc} without checking it: ${err.message}`);
+    }
+  }
 
   // Lets the numbering continue from invoices issued elsewhere this financial year.
   let nextNumber;

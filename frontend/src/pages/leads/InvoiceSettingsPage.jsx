@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, Copy } from "lucide-react";
 import { fetchInvoiceSettings, saveInvoiceSettings } from "../../lib/leadsApi.js";
 import { usePortal } from "./PortalContext.jsx";
+import PaymentDetailsCard from "./PaymentDetailsCard.jsx";
 import { Card, Field } from "./ui.jsx";
 import { GST_RATES, INDIAN_STATES } from "./format.js";
 
@@ -29,7 +30,8 @@ export default function InvoiceSettingsPage() {
 
   if (!form) return <p className="text-sm text-encode-grey">Loading...</p>;
   const readOnly = !user.is_superuser;
-  const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
+  const setField = (field, value) => setForm((f) => ({ ...f, [field]: value }));
+  const set = (field) => (e) => setField(field, e.target.value);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -99,17 +101,7 @@ export default function InvoiceSettingsPage() {
         </Card>
 
         <div className="space-y-5">
-          <Card title="Payment details">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Account name">{input("account_name")}</Field>
-              <Field label="Bank">{input("bank_name")}</Field>
-              <Field label="Account number">{input("account_number")}</Field>
-              <Field label="IFSC">{input("ifsc", { maxLength: 11, className: "input !py-2 uppercase" })}</Field>
-              <Field label="UPI ID" className="sm:col-span-2">
-                {input("upi_id", { placeholder: "e.g. encodestudio@okhdfcbank" })}
-              </Field>
-            </div>
-          </Card>
+          <PaymentDetailsCard form={form} setField={setField} readOnly={readOnly} />
 
           <Card title="Numbering & defaults">
             <div className="grid gap-3 sm:grid-cols-2">

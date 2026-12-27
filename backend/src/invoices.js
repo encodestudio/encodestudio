@@ -8,6 +8,7 @@ import {
   round2,
   todayInIndia,
 } from "../../frontend/src/lib/invoiceMath.js";
+import { accountNumberError, cleanAccountNumber, ifscError, upiError } from "../../frontend/src/lib/bankDetails.js";
 
 export { addDays, computeInvoice, financialYear, invoiceDisplayStatus, round2, todayInIndia };
 
@@ -77,6 +78,7 @@ export function validateSettings(body, errors) {
     if (body[field] === undefined) continue;
     let value = String(body[field] ?? "").trim();
     if (["gstin", "pan", "ifsc", "invoice_prefix"].includes(field)) value = value.toUpperCase();
+    if (field === "account_number") value = cleanAccountNumber(value);
     if (value.length > max) errors[field] = [`Ensure this field has no more than ${max} characters.`];
     data[field] = value;
   }
@@ -85,6 +87,10 @@ export function validateSettings(body, errors) {
   if (data.state_code && !STATE_RE.test(data.state_code)) errors.state_code = ["Choose a state."];
   if (data.gstin && !data.state_code && body.state_code === undefined) data.state_code = data.gstin.slice(0, 2);
   if (data.email && !EMAIL_RE.test(data.email)) errors.email = ["Enter a valid email address."];
+  for (const [field, check] of Object.entries({ account_number: accountNumberError, ifsc: ifscError, upi_id: upiError })) {
+    const message = check(data[field]);
+    if (message) errors[field] = [message];
+  }
   if (data.invoice_prefix !== undefined && !/^[A-Z0-9-]{1,6}$/.test(data.invoice_prefix)) {
     // GST caps invoice numbers at 16 characters: letters, digits, "-" and "/".
     errors.invoice_prefix = ["Use 1–6 letters, digits or dashes."];
