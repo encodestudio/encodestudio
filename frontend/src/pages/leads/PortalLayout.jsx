@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
-import { BarChart3, CheckSquare, Columns3, LogOut, Menu, Plus, ReceiptText, Table2, Users, X } from "lucide-react";
+import { BarChart3, CheckSquare, Columns3, IndianRupee, LogOut, Menu, Plus, ReceiptText, Table2, Users, X } from "lucide-react";
 import Logo from "../../components/Logo.jsx";
 import { PortalContext } from "./PortalContext.jsx";
 import NewLeadModal from "./NewLeadModal.jsx";
@@ -14,6 +14,7 @@ const NAV = [
   { to: "/leads/pipeline", label: "Pipeline", icon: Columns3 },
   { to: "/leads/tasks", label: "Tasks", icon: CheckSquare, badge: "tasks" },
   { to: "/leads/invoices", label: "Invoices", icon: ReceiptText },
+  { to: "/leads/payments", label: "Payments", icon: IndianRupee, adminOnly: true },
   { to: "/leads/team", label: "Team", icon: Users },
 ];
 
@@ -75,7 +76,7 @@ export default function PortalLayout({ user, onLoggedOut, children }) {
         </button>
       </div>
       <ul className="mt-5 space-y-0.5 px-3">
-        {NAV.map(({ to, label, icon: Icon, end, badge }) => (
+        {NAV.filter((item) => !item.adminOnly || user.is_superuser).map(({ to, label, icon: Icon, end, badge }) => (
           <li key={to}>
             <NavLink
               to={to}

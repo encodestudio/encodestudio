@@ -12,6 +12,7 @@ import InvoicesPage from "./InvoicesPage.jsx";
 import InvoiceEditorPage from "./InvoiceEditorPage.jsx";
 import InvoiceDetailPage from "./InvoiceDetailPage.jsx";
 import InvoiceSettingsPage from "./InvoiceSettingsPage.jsx";
+import PaymentsPage from "./PaymentsPage.jsx";
 import Seo from "../../components/Seo.jsx";
 import { isLoggedIn, fetchMe, clearTokens } from "../../lib/leadsApi.js";
 
@@ -72,6 +73,7 @@ export default function LeadsPortal() {
           <Route path="invoices/settings" element={<InvoiceSettingsPage />} />
           <Route path="invoices/:id" element={<InvoiceDetailPage />} />
           <Route path="invoices/:id/edit" element={<InvoiceEditorPage />} />
+          {user.is_superuser && <Route path="payments" element={<PaymentsPage />} />}
           <Route path="lead/:id" element={<LeadPage />} />
           <Route path="*" element={<Navigate to="/leads" replace />} />
         </Routes>

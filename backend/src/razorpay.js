@@ -26,7 +26,7 @@ export async function verifyCallbackSignature({ linkId, referenceId, status, pay
   return safeEqual(expected, signature);
 }
 
-async function api(method, path, body) {
+export async function razorpayApi(method, path, body) {
   const { keyId, keySecret, apiBase } = config.razorpay;
   const res = await fetch(`${apiBase}/v1${path}`, {
     method,
@@ -59,7 +59,7 @@ const LIVE_STATUSES = ["created", "partially_paid"];
 async function cancelLink(row) {
   if (!row.payment_link_id || !LIVE_STATUSES.includes(row.payment_link_status)) return;
   try {
-    await api("POST", `/payment_links/${row.payment_link_id}/cancel`);
+    await razorpayApi("POST", `/payment_links/${row.payment_link_id}/cancel`);
   } catch (err) {
     // Already paid/expired/cancelled on Razorpay's side; nothing left to cancel.
     console.warn(`Couldn't cancel Razorpay link ${row.payment_link_id}: ${err.message}`);
@@ -94,7 +94,7 @@ export async function ensurePaymentLink(row, business) {
       contact: razorpayContact(row.client_phone),
     }).filter(([, v]) => v),
   );
-  const link = await api("POST", "/payment_links", {
+  const link = await razorpayApi("POST", "/payment_links", {
     amount: Math.round(balance * 100),
     currency: "INR",
     accept_partial: false,
@@ -130,7 +130,7 @@ const istDate = (unixSeconds) => new Date(unixSeconds * 1000 + 330 * 60_000).toI
  */
 export async function syncPaymentLink(row) {
   if (!config.razorpay.enabled || !row.payment_link_id) return 0;
-  const link = await api("GET", `/payment_links/${row.payment_link_id}`);
+  const link = await razorpayApi("GET", `/payment_links/${row.payment_link_id}`);
   let recorded = 0;
   for (const p of link.payments || []) {
     if (p.status !== "captured" || !p.payment_id) continue;

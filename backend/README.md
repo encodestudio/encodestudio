@@ -57,6 +57,7 @@ Local settings and secrets live in `.dev.vars` at the repo root (gitignored). It
 | `GET` | `/api/public/invoices/:token` | public (token) | The client's copy of an issued invoice |
 | `POST` | `/api/invoices/:id/payment-link/`, `/payment-link/sync/` | staff | Create/refresh the Razorpay link; pull payments made on it |
 | `POST` | `/api/public/invoices/:token/razorpay-return` | public (Razorpay signature) | Confirms a payment when Razorpay redirects the client back |
+| `GET` | `/api/razorpay/summary/`, `/payments/`, `/payment-links/`, `/invoices/`, `/refunds/`, `/settlements/` | admin | The Razorpay account, read live (`?from=&to=` unix seconds, `&skip=`) |
 | `POST` | `/api/webhooks/razorpay` | Razorpay webhook signature | `payment_link.*` events |
 | `GET` / `POST` | `/api/webhooks/meta` | verify token / Meta signature | Webhook setup check; `leadgen` events from Facebook/Instagram lead forms |
 | `GET` | `/health/` | public | Health check |
@@ -146,6 +147,17 @@ just one email.
   `payment_link.partially_paid`, `payment_link.cancelled` and `payment_link.expired`.
 - `rzp_test_…` keys put the portal in test mode (badge shown); `rzp_live_…` keys take
   real payments. `RAZORPAY_API_BASE` exists only for pointing local dev at a mock.
+
+### Razorpay account view
+
+The portal's **Payments** page (`src/razorpayAccount.js`) shows everything in the Razorpay
+account, not just CRM invoices. It uses the same two keys, only reads, and stores nothing.
+
+- Payments and refunds are matched to a CRM invoice by the recorded `pay_…` id, links by
+  their id, and otherwise by the invoice number in the notes. Leads are matched through the
+  invoice, then by email or the last 10 digits of the phone number.
+- Totals add up at most 500 records of each type per period; the page says so when it's cut off.
+- The payment links API rejects a `from` date more than 540 days ago, so "All time" sends none.
 
 ## Database migrations
 
