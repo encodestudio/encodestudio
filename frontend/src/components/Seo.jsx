@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useContext, useEffect } from "react";
+import { SeoContext } from "./SeoContext.js";
 import {
   SITE_NAME,
   DEFAULT_TITLE,
@@ -7,10 +8,9 @@ import {
   absoluteUrl,
 } from "../lib/seo.js";
 
-// Runtime <head> manager for a client-rendered SPA. Each page mounts one <Seo>;
-// on route change the tags are updated in place (no duplicates, no flash of the
-// previous route's metadata). Googlebot renders the page before indexing, so the
-// values set here are what search engines actually see.
+// <head> manager. Each page mounts one <Seo>. At build time its values are written
+// into the page's static HTML (scripts/prerender.mjs); in the browser the tags are
+// updated in place on route change (no duplicates, no stale metadata).
 
 function upsertMeta(attr, key, content) {
   if (content == null || content === "") return;
@@ -49,29 +49,30 @@ export default function Seo({
   const canonical = absoluteUrl(path);
   const schemaString = schema ? JSON.stringify(schema) : null;
 
+  const meta = [
+    ["name", "description", description],
+    ["name", "robots", noindex ? "noindex, nofollow" : "index, follow, max-image-preview:large"],
+    ["property", "og:title", ogTitle],
+    ["property", "og:description", description],
+    ["property", "og:url", canonical],
+    ["property", "og:type", type],
+    ["property", "og:image", image],
+    ["property", "og:site_name", SITE_NAME],
+    ["property", "og:locale", "en_IN"],
+    ["name", "twitter:card", "summary_large_image"],
+    ["name", "twitter:title", ogTitle],
+    ["name", "twitter:description", description],
+    ["name", "twitter:image", image],
+  ];
+  const metaString = JSON.stringify(meta);
+
+  const sink = useContext(SeoContext);
+  if (sink) sink.seo = { fullTitle, canonical, meta, noindex, schemaString };
+
   useEffect(() => {
     document.title = fullTitle;
-
-    upsertMeta("name", "description", description);
-    upsertMeta(
-      "name",
-      "robots",
-      noindex ? "noindex, nofollow" : "index, follow, max-image-preview:large",
-    );
     upsertLink("canonical", canonical);
-
-    upsertMeta("property", "og:title", ogTitle);
-    upsertMeta("property", "og:description", description);
-    upsertMeta("property", "og:url", canonical);
-    upsertMeta("property", "og:type", type);
-    upsertMeta("property", "og:image", image);
-    upsertMeta("property", "og:site_name", SITE_NAME);
-    upsertMeta("property", "og:locale", "en_IN");
-
-    upsertMeta("name", "twitter:card", "summary_large_image");
-    upsertMeta("name", "twitter:title", ogTitle);
-    upsertMeta("name", "twitter:description", description);
-    upsertMeta("name", "twitter:image", image);
+    for (const [attr, key, content] of JSON.parse(metaString)) upsertMeta(attr, key, content);
 
     document.getElementById(JSONLD_ID)?.remove();
     if (schemaString) {
@@ -81,7 +82,7 @@ export default function Seo({
       node.textContent = schemaString;
       document.head.appendChild(node);
     }
-  }, [fullTitle, ogTitle, description, canonical, image, type, noindex, schemaString]);
+  }, [fullTitle, canonical, metaString, schemaString]);
 
   return null;
 }

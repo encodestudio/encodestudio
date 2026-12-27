@@ -33,7 +33,7 @@ export default function Home() {
       isPartOf: { "@id": "https://encodestudio.in/#website" },
       about: organizationRef(),
       description:
-        "Encode Studio is a technology and product studio in Delhi NCR, India, building web applications, custom software, mobile apps and AI-powered digital products.",
+        "Encode Studio is a technology and product studio based in Greater Noida, India, building web applications, custom software, mobile apps and AI-powered digital products.",
     },
   ]);
 
@@ -57,9 +57,9 @@ export default function Home() {
             </Reveal>
             <Reveal delay={0.15}>
               <p className="mt-6 max-w-lg text-lg leading-relaxed text-encode-grey">
-                Encode Studio is a technology and product studio in Delhi NCR, India. We design and
+                Encode Studio is a technology and product studio based in Greater Noida, India. We design and
                 build scalable web applications, custom software and AI-powered digital products for
-                businesses and institutions — and partner with organisations across India to turn
+                businesses and institutions — and partner with organisations across the globe to turn
                 ideas into production-ready technology.
               </p>
             </Reveal>

@@ -59,7 +59,7 @@ export default function Contact() {
     <div>
       <Seo
         title="Contact Encode Studio — Start a Project"
-        description="Tell Encode Studio about your web, software, mobile or digital product project. A technology and product studio in Delhi NCR, India, working with clients across India."
+        description="Tell Encode Studio about your web, software, mobile or digital product project. A technology and product studio in Greater Noida, India, working with clients worldwide."
         path="/contact"
         schema={schema}
       />

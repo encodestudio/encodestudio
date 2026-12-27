@@ -28,8 +28,14 @@ See [`backend/README.md`](backend/README.md) for the API, migrations and staff a
 ## Pages
 
 Home · Products (Encode Campus, Encode Learn, Encode Verify) · Services + per-service
-pages · Meet the Founder · Contact. Per-route SEO meta and schema come from
-`frontend/src/components/Seo.jsx`, and `robots.txt`/`sitemap.xml` from `frontend/public`.
+pages · Web Development in Noida · Meet the Founder · Contact · Privacy. Per-route SEO meta
+and schema come from `frontend/src/components/Seo.jsx`, and `robots.txt`/`sitemap.xml` from
+`frontend/public`.
+
+`npm run build` prerenders every URL in `frontend/public/sitemap.xml` to static HTML
+(`frontend/scripts/prerender.mjs`), then the browser hydrates it. **A new public page needs a
+route in `App.jsx` and a `<url>` in the sitemap**; without the sitemap entry, opening its URL
+directly returns a 404. `/leads` and `/invoice` stay client-rendered.
 
 ## Contact form and lead manager
 

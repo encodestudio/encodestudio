@@ -1,7 +1,7 @@
 // Central SEO configuration for the Encode Studio site.
 //
-// The site is a client-rendered React SPA, so per-route <head> tags are managed
-// at runtime by <Seo> (src/components/Seo.jsx). The values here are the single
+// Per-route <head> tags come from <Seo> (src/components/Seo.jsx), both in the
+// prerendered HTML and on client-side navigation. The values here are the single
 // source of truth for the canonical origin, default copy and structured data.
 
 export const SITE_URL = "https://encodestudio.in";
@@ -13,7 +13,7 @@ export const DEFAULT_TITLE =
   "Encode Studio — Web & Software Development Studio in Delhi NCR, India";
 
 export const DEFAULT_DESCRIPTION =
-  "Encode Studio is a technology and product studio in Delhi NCR, India. We design, build and evolve web applications, custom software, mobile apps and AI-powered digital products for businesses and institutions.";
+  "Encode Studio is a technology and product studio based in Greater Noida, India. We design, build and evolve web applications, custom software, mobile apps and AI-powered digital products for clients worldwide.";
 
 // TODO: replace with a purpose-built 1200x630 share image at /public/og-image.png
 // and point this at `${SITE_URL}/og-image.png`.
@@ -31,6 +31,7 @@ export const AREAS_SERVED = [
   "Gurugram",
   "Delhi",
   "India",
+  "Worldwide",
 ];
 
 export const SOCIAL_PROFILES = [

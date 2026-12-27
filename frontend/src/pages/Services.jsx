@@ -54,7 +54,7 @@ export default function Services() {
     <div>
       <Seo
         title="Web, Software & Product Development Services in India & Delhi NCR"
-        description="Encode Studio's services: web development, website development, custom software, mobile apps, UI/UX design and end-to-end digital product development — for clients in Delhi NCR and across India."
+        description="Encode Studio's services: web development, website development, custom software, mobile apps, UI/UX design and end-to-end digital product development — for clients worldwide."
         path="/services"
         schema={schema}
       />
@@ -165,14 +165,14 @@ export default function Services() {
           </Reveal>
           <Reveal delay={0.05}>
             <h2 className="text-display-sm font-display font-bold text-balance">
-              A product studio in Delhi NCR, working with clients across India.
+              A product studio in Greater Noida, working with clients across the globe.
             </h2>
           </Reveal>
           <Reveal delay={0.1}>
             <p className="mt-6 leading-relaxed text-encode-grey">
-              Encode Studio is based in the Delhi NCR region — covering Noida, Greater Noida,
-              Gurugram and Delhi — and partners with founders, businesses and institutions across
-              India and internationally. We run projects remotely with regular checkpoints and can
+              Encode Studio is based in Greater Noida, India,
+              and partners with founders, businesses and institutions across
+              the globe. We run projects remotely with regular checkpoints and can
               meet in person with clients in and around Delhi NCR.
             </p>
           </Reveal>
