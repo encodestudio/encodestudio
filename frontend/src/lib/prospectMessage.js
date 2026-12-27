@@ -35,34 +35,49 @@ const BENEFITS = {
 const SITE = "https://encodestudio.in";
 const host = (url) => new URL(url).hostname.replace(/^www\./, "");
 
+/** What the message can truthfully say, given what the check found. */
+function contents(p) {
+  const met = `I came across ${p.name} online`;
+  if (p.website && p.site_state === "weak") {
+    const unopened = p.site_issues.some((i) => ["dead_domain", "bad_certificate"].includes(i));
+    const lines = p.site_issues.map(issueLine).filter(Boolean);
+    return {
+      subject: `About the ${p.name} website`,
+      found: `${met} and ${unopened ? "tried to open" : "opened"} your website, ${host(p.website)}.`,
+      detail: `${lines.length > 1 ? "A few things I noticed" : "One thing I noticed"}:\n${lines.map((l) => `- ${l}`).join("\n")}`,
+      shortDetail: lines[0],
+      question: "Would you like me to send a short note on how I'd fix this?",
+    };
+  }
+  // It looked fine, or couldn't be opened, or hasn't been checked: say nothing about its state.
+  if (p.website) {
+    return {
+      subject: `About the ${p.name} website`,
+      found: `${met} and saw that your website is ${host(p.website)}.`,
+      question: "Are you planning any changes to your website this year?",
+    };
+  }
+  if (p.site_state === "none") {
+    return {
+      subject: `A website for ${p.name}`,
+      found: `${met} and couldn't find a website for it${p.social_url ? ", only a social or directory page" : ""}.`,
+      detail: BENEFITS[p.category_key],
+      shortDetail: BENEFITS[p.category_key],
+      question: "Would you like me to send a short outline of what yours could look like?",
+    };
+  }
+  // Not checked yet: ask, rather than claim there isn't one.
+  return { subject: `A question for ${p.name}`, found: `${met}.`, question: "Do you have a website at the moment, or are you planning one?" };
+}
+
 /** → { subject, email, whatsapp } */
 export function draftMessage(p, sender) {
-  const weak = p.site_state === "weak" && p.website;
-  const lines = p.site_issues.map(issueLine).filter(Boolean);
-  // It has a website that looked fine, or that we couldn't open: say nothing about its state.
-  const other = p.website && !weak;
-  const question = other ? "Are you planning any changes to your website this year?" : weak ? "Would you like me to send a short note on how I'd fix this?" : "Would you like me to send a short outline of what yours could look like?";
-  const found = other
-    ? `I came across ${p.name} online and saw that your website is ${host(p.website)}.`
-    : weak
-    ? `I came across ${p.name} online and ${p.site_issues.some((i) => ["dead_domain", "bad_certificate"].includes(i)) ? "tried to open" : "opened"} your website, ${host(p.website)}.`
-    : `I came across ${p.name} online and couldn't find a website for it${p.social_url ? ", only a social or directory page" : ""}.`;
+  const { subject, found, detail, shortDetail, question } = contents(p);
   const optOut = "If you'd rather not hear from me, just say so and I won't write again.";
+  const join = (...parts) => parts.filter(Boolean).join("\n\n");
   return {
-    subject: p.website ? `About the ${p.name} website` : `A website for ${p.name}`,
-    email: [
-      "Hello,",
-      `I'm ${sender} from Encode Studio. We build websites and software. ${found}`,
-      weak ? `${lines.length > 1 ? "A few things I noticed" : "One thing I noticed"}:\n${lines.map((l) => `- ${l}`).join("\n")}` : !other && BENEFITS[p.category_key],
-      question,
-      `${sender}\nEncode Studio\n${SITE}`,
-      optOut,
-    ].filter(Boolean).join("\n\n"),
-    whatsapp: [
-      `Hello, I'm ${sender} from Encode Studio (${SITE}). ${found}`,
-      weak ? lines[0] : !other && BENEFITS[p.category_key],
-      question,
-      optOut,
-    ].filter(Boolean).join("\n\n"),
+    subject,
+    email: join("Hello,", `I'm ${sender} from Encode Studio. We build websites and software. ${found}`, detail, question, `${sender}\nEncode Studio\n${SITE}`, optOut),
+    whatsapp: join(`Hello, I'm ${sender} from Encode Studio (${SITE}). ${found}`, shortDetail, question, optOut),
   };
 }
