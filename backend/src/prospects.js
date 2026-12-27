@@ -2,19 +2,8 @@ import { config } from "./config.js";
 import { NOW, query } from "./db.js";
 import { EMAIL_RE, LEAD_TABLE } from "./leads.js";
 
-// Finds Delhi NCR businesses on OpenStreetMap that have contact details but no
+// Finds businesses anywhere in the world on OpenStreetMap that have contact details but no
 // website, and scores them for the portal's Prospects page. Nobody is contacted.
-
-// OpenStreetMap relation ids of the state/district boundaries. Delhi has far more listings
-// than the rest, so it is searched in two halves (bbox: south, west, north, east).
-export const AREAS = {
-  south_delhi: { label: "South Delhi", relation: 1942586, bbox: "28.3,76.8,28.62,77.4" },
-  north_delhi: { label: "North Delhi", relation: 1942586, bbox: "28.62,76.8,29,77.4" },
-  gurugram: { label: "Gurugram", relation: 3577685 },
-  noida: { label: "Noida & Greater Noida", relation: 1958053 },
-  ghaziabad: { label: "Ghaziabad", relation: 1958054 },
-  faridabad: { label: "Faridabad", relation: 1943060 },
-};
 
 // `points`: how much a website usually matters to this kind of business (a judgement call).
 export const CATEGORIES = {
@@ -91,27 +80,32 @@ const KIND_TAGS = Object.fromEntries(
 // Pages that don't count as a business having its own website.
 const SOCIAL_SITES = "facebook|instagram|business.site|sites.google|linktr.ee|wa.me|whatsapp|justdial|indiamart";
 const SOCIAL = new RegExp(SOCIAL_SITES.replaceAll(".", "\\."), "i");
-const FREE_EMAIL = /@(gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|rediffmail|rediff|icloud|me|aol|proton|protonmail|zoho)(mail)?\.[a-z.]+$/i;
-const PUBLIC_NAME =
+const FREE_EMAIL = /@(gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|gmx|web|qq|163|naver|yandex|btinternet|orange|wanadoo|libero|rediffmail|rediff|icloud|me|aol|proton|protonmail|zoho)(mail)?\.[a-z.]+$/i;
+// Government clinics, schools and offices in India, which rarely have operator:type.
+const INDIAN_PUBLIC_NAME =
   /\b(govt|government|sarvodaya|municipal|mcd|ndmc|nagar nigam|mohalla clinic|cghs|esic?|dgehs|dispensary|p\.?h\.?c|u\.?p\.?h\.?c|kendriya|navodaya|police|railway|primary (school|health)|health centre|charitable)\b/i;
 
 export class SearchError extends Error {}
 
-/** Overpass query. It drops chains, public bodies and businesses with a website, which
- *  leaves the Worker far less to parse. */
-export function searchQuery(area, category) {
-  const { relation, bbox } = AREAS[area];
+// Listings read per search. More than this risks the free plan's CPU limit, so big cities take several.
+export const BATCH = 250;
+
+/** Overpass query for the next batch. It drops chains, public bodies and businesses with a
+ *  website, which leaves the Worker far less to parse. `after` is the last listing already read. */
+export function searchQuery(place, category, after = "") {
   const filters =
     '["name"][~"^(contact:)?(phone|mobile|email)$"~"."][!"brand"][!"brand:wikidata"]' +
     '["operator:type"!~"government|public|ngo|religious"]';
-  const kinds = Object.entries(CATEGORIES[category].tags).map(
-    ([key, values]) => `nwr(area.a)${bbox ? `(${bbox})` : ""}["${key}"~"^(${values})$"]${filters};`,
-  );
+  const within = `${place.osm_area ? "(area.a)" : ""}${place.bbox ? `(${place.bbox})` : ""}`;
+  const kinds = Object.entries(CATEGORIES[category].tags).map(([key, values]) => `nwr${within}["${key}"~"^(${values})$"]${filters};`);
   const ownSite = ["website", "contact:website", "url"].map((key) => `nwr.found["${key}"]["${key}"!~"${SOCIAL_SITES}",i];`);
-  // Overpass numbers areas as 3600000000 + the relation id.
+  // Results come sorted: nodes, then ways, then relations, each by id.
+  const types = ["node", "way", "relation"];
+  const [type, id] = after.split("/");
+  const rest = types.slice(Math.max(0, types.indexOf(type))).map((t) => `${t}.all${t === type ? `(if:id()>${Number(id)})` : ""};`);
   return (
-    `[out:json][timeout:50];area(${3_600_000_000 + relation})->.a;(${kinds.join("")})->.found;` +
-    `(${ownSite.join("")})->.site;(.found; - .site;);out meta center;`
+    `[out:json][timeout:50];${place.osm_area ? `area(${place.osm_area})->.a;` : ""}(${kinds.join("")})->.found;` +
+    `(${ownSite.join("")})->.site;(.found; - .site;)->.all;(${rest.join("")});out meta center ${BATCH};`
   );
 }
 
@@ -120,7 +114,7 @@ export function phoneKey(value) {
   const digits = String(value ?? "").replace(/\D/g, "");
   return digits.length < 8 ? "" : digits.slice(-10);
 }
-const isMobile = (key) => /^[6-9]\d{9}$/.test(key);
+const isIndianMobile = (key, country) => country === "IN" && /^[6-9]\d{9}$/.test(key);
 
 /** Every value of the given tags. Keys are spelled out in full (building them per row is slow). */
 function values(tags, ...keys) {
@@ -132,11 +126,11 @@ function values(tags, ...keys) {
   return out;
 }
 
-function pickPhone(tags) {
+function pickPhone(tags, country) {
   const phones = values(tags, "mobile", "contact:mobile", "phone", "contact:phone").filter(phoneKey);
-  const phone = phones.find((p) => isMobile(phoneKey(p))) || phones[0] || "";
+  const phone = phones.find((p) => isIndianMobile(phoneKey(p), country)) || phones[0] || "";
   const key = phoneKey(phone);
-  return { key, phone: isMobile(key) ? `+91 ${key.slice(0, 5)} ${key.slice(5)}` : phone.slice(0, 30) };
+  return { key, phone: isIndianMobile(key, country) ? `+91 ${key.slice(0, 5)} ${key.slice(5)}` : phone.slice(0, 30) };
 }
 
 function socialUrl(tags) {
@@ -159,13 +153,15 @@ function address(tags) {
 }
 
 /** 0–100: how likely the business is to want a website, and how easy it is to reach. */
-export function scoreProspect(p, now = Date.now()) {
+export function scoreProspect(p, country, now = Date.now()) {
   const factors = [];
   const add = (points, label) => points && factors.push({ points, label });
   add(30, "No website listed");
   add(p.social_url ? 15 : 0, "Has a social or directory page instead");
   add(CATEGORIES[p.category].points, CATEGORIES[p.category].label);
-  add(isMobile(p.phone_key) ? 10 : p.phone ? 5 : 0, isMobile(p.phone_key) ? "Mobile number" : "Phone number");
+  // Indian landlines score less than mobiles; elsewhere the two can't be told apart.
+  const landline = country === "IN" && !isIndianMobile(p.phone_key, country);
+  add(!p.phone ? 0 : landline ? 5 : 10, landline ? "Landline number" : country === "IN" ? "Mobile number" : "Phone number");
   add(p.email ? 10 : 0, "Email address");
   add(p.email && !FREE_EMAIL.test(p.email) ? -25 : 0, "Email on its own domain, so it may have a website");
   add(p.address ? 5 : 0, "Address");
@@ -175,11 +171,12 @@ export function scoreProspect(p, now = Date.now()) {
 }
 
 /** OSM element → prospect, or null when it isn't a fit. */
-export function toProspect(element, area, category) {
+export function toProspect(element, place, category) {
   const tags = element.tags || {};
   const name = (tags["name:en"] || tags.name || "").trim();
-  if (!name || PUBLIC_NAME.test(`${name} ${tags.name} ${tags.operator || ""}`)) return null;
-  const { phone, key } = pickPhone(tags);
+  if (!name) return null;
+  if (place.country === "IN" && INDIAN_PUBLIC_NAME.test(`${name} ${tags.name} ${tags.operator || ""}`)) return null;
+  const { phone, key } = pickPhone(tags, place.country);
   const email = values(tags, "email", "contact:email").find((e) => EMAIL_RE.test(e) && e.length <= 254) || "";
   if (!phone && !email) return null;
 
@@ -188,7 +185,7 @@ export function toProspect(element, area, category) {
   const prospect = {
     osm_id: `${element.type}/${element.id}`,
     name: name.slice(0, 150),
-    area,
+    area: place.id,
     category,
     kind: kind === "it" ? "IT company" : kind.charAt(0).toUpperCase() + kind.slice(1),
     phone,
@@ -198,32 +195,46 @@ export function toProspect(element, area, category) {
     social_url: socialUrl(tags).slice(0, 500),
     osm_updated_at: element.timestamp || null,
   };
-  const { score, factors } = scoreProspect(prospect);
+  const { score, factors } = scoreProspect(prospect, place.country);
   return { ...prospect, score, score_factors: JSON.stringify(factors) };
 }
 
-async function fetchElements(area, category) {
+async function fetchFrom(server, body) {
   let res;
   try {
-    res = await fetch(config.overpassUrl, {
+    res = await fetch(server, {
       method: "POST",
       headers: { "User-Agent": "crm-prospect-finder/1.0" },
-      body: new URLSearchParams({ data: searchQuery(area, category) }),
-      signal: AbortSignal.timeout(60_000),
+      body: new URLSearchParams({ data: body }),
+      signal: AbortSignal.timeout(80_000),
     });
   } catch {
-    throw new SearchError("OpenStreetMap didn't respond. Try again in a few minutes.");
+    throw new SearchError("no response");
   }
   if (!res.ok) {
     await res.body?.cancel();
-    throw new SearchError(`OpenStreetMap search is busy (${res.status}). Try again in a few minutes.`);
+    throw new SearchError(`error ${res.status}`);
   }
   const data = await res.json().catch(() => null);
   // A query that times out still answers 200, with partial results and a remark.
-  if (!Array.isArray(data?.elements) || /error/i.test(data.remark || "")) {
-    throw new SearchError("OpenStreetMap search didn't finish. Try again in a few minutes.");
-  }
+  if (!Array.isArray(data?.elements) || /error/i.test(data.remark || "")) throw new SearchError("unfinished search");
   return data.elements;
+}
+
+/** Tries each map server in turn: they are free, shared, and sometimes refuse Cloudflare's addresses. */
+async function fetchElements(place, category, after) {
+  const body = searchQuery(place, category, after);
+  const problems = [];
+  for (const server of config.overpassUrls) {
+    try {
+      return await fetchFrom(server, body);
+    } catch (err) {
+      if (!(err instanceof SearchError)) throw err;
+      problems.push(`${new URL(server).hostname}: ${err.message}`);
+    }
+  }
+  console.error(`Map servers failed: ${problems.join("; ")}`);
+  throw new SearchError(`None of the map servers could run this search (${problems.join("; ")}). Try again in a few minutes.`);
 }
 
 const COLUMNS = [
@@ -251,15 +262,15 @@ async function saveProspects(found) {
   return added;
 }
 
-async function search(area, category) {
-  const elements = await fetchElements(area, category);
+async function search(place, category, after) {
+  const elements = await fetchElements(place, category, after);
   const leads = await query(`SELECT phone, email FROM ${LEAD_TABLE}`);
   const phones = new Set(leads.map((l) => phoneKey(l.phone)).filter(Boolean));
   const emails = new Set(leads.map((l) => l.email.toLowerCase()).filter(Boolean));
 
   const found = [];
   for (const element of elements) {
-    const p = toProspect(element, area, category);
+    const p = toProspect(element, place, category);
     if (!p) continue;
     const email = p.email.toLowerCase();
     if (phones.has(p.phone_key) || emails.has(email)) continue; // already a lead, or listed twice
@@ -267,45 +278,55 @@ async function search(area, category) {
     if (email) emails.add(email);
     found.push(p);
   }
-  return { checked: elements.length, matched: found.length, added: found.length ? await saveProspects(found) : 0 };
+  const last = elements.length === BATCH ? elements.at(-1) : null;
+  return {
+    checked: elements.length,
+    matched: found.length,
+    added: found.length ? await saveProspects(found) : 0,
+    resumeAfter: last ? `${last.type}/${last.id}` : "",
+  };
 }
 
-/** Searches one area and category, and records the outcome. */
-export async function runSearch(area, category) {
-  const record = (success, added, error) =>
+/** Searches the next batch of one place and category, and records the outcome. */
+export async function runSearch(place, category) {
+  const [previous] = await query("SELECT resume_after FROM prospect_search WHERE area = ? AND category = ?", [place.id, category]);
+  const after = previous?.resume_after || "";
+  const record = (success, added, error, resumeAfter) =>
     query(
-      `INSERT INTO prospect_search (area, category, last_attempt_at, last_success_at, added, error)
-       VALUES (?, ?, ${NOW}, ${success ? NOW : "NULL"}, ?, ?)
+      `INSERT INTO prospect_search (area, category, last_attempt_at, last_success_at, added, error, resume_after)
+       VALUES (?, ?, ${NOW}, ${success ? NOW : "NULL"}, ?, ?, ?)
        ON CONFLICT (area, category) DO UPDATE SET last_attempt_at = excluded.last_attempt_at,
-         last_success_at = COALESCE(excluded.last_success_at, last_success_at), added = excluded.added, error = excluded.error`,
-      [area, category, added, error],
+         last_success_at = COALESCE(excluded.last_success_at, last_success_at), added = excluded.added,
+         error = excluded.error, resume_after = excluded.resume_after`,
+      [place.id, category, added, error, resumeAfter],
     );
   // Recorded first, so if the Worker is stopped midway the daily job still moves on to the next one.
-  await record(false, 0, "The search was cut off before it finished.");
+  await record(false, 0, "The search was cut off before it finished.", after);
   try {
-    const result = await search(area, category);
-    await record(true, result.added, "");
-    return result;
+    const { resumeAfter, ...result } = await search(place, category, after);
+    await record(true, result.added, "", resumeAfter);
+    return { ...result, more: Boolean(resumeAfter) };
   } catch (err) {
-    await record(false, 0, err instanceof SearchError ? err.message : "Unexpected error");
+    await record(false, 0, err instanceof SearchError ? err.message : "Unexpected error", after);
     throw err;
   }
 }
 
-/** Daily job: searches the area and category that has waited longest. Tries a second one if the first fails. */
+/** Daily job: searches the place and category that has waited longest. Tries a second one if the first fails. */
 export async function runDailySearch() {
+  const places = await query("SELECT * FROM prospect_area WHERE daily = 1 ORDER BY created_at, id");
   const rows = await query("SELECT area, category, last_attempt_at FROM prospect_search");
-  const attempted = new Map(rows.map((r) => [`${r.area}/${r.category}`, r.last_attempt_at.getTime()]));
+  const attempted = new Map(rows.map((r) => [`${r.area} ${r.category}`, r.last_attempt_at.getTime()]));
   const queue = Object.keys(CATEGORIES)
-    .flatMap((category) => Object.keys(AREAS).map((area) => ({ area, category, at: attempted.get(`${area}/${category}`) ?? 0 })))
+    .flatMap((category) => places.map((place) => ({ place, category, at: attempted.get(`${place.id} ${category}`) ?? 0 })))
     .sort((a, b) => a.at - b.at);
-  for (const { area, category } of queue.slice(0, 2)) {
+  for (const { place, category } of queue.slice(0, 2)) {
     try {
-      const result = await runSearch(area, category);
-      console.log(`Prospect search ${area}/${category}: ${result.added} new of ${result.checked} checked`);
+      const result = await runSearch(place, category);
+      console.log(`Prospect search ${place.id} ${category}: ${result.added} new of ${result.checked} checked`);
       return;
     } catch (err) {
-      console.error(`Prospect search ${area}/${category} failed`, err);
+      console.error(`Prospect search ${place.id} ${category} failed`, err);
     }
   }
 }

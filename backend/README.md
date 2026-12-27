@@ -48,6 +48,7 @@ Local settings and secrets live in `.dev.vars` at the repo root (gitignored). It
 | `GET` / `POST` / `PATCH` / `DELETE` | `/api/tasks/` | staff | Follow-ups (`?scope=mine&state=open|done&lead=`), plus `/summary/` |
 | `GET` | `/api/prospects/`, `/searches/` | staff | Businesses found on OpenStreetMap (`?status=new|approved|rejected&area=&category=&search=&page=`); filter options and search history |
 | `POST` | `/api/prospects/search/`, `/:id/approve/`, `/:id/reject/`, `/:id/restore/` | staff | Search one `{ area, category }` now; turn a prospect into a lead; hide it; undo a rejection |
+| `GET` / `POST` / `PATCH` | `/api/prospects/places/` | staff | Look up a city (`?q=`); add one `{ place }`; `{ place, daily }` includes it in the daily search or not |
 | `GET` / `POST` / `PATCH` | `/api/users/` | staff / admin | Team members (admins add, edit, deactivate) |
 | `GET` | `/api/analytics/?from=&to=&tz=` | staff | KPIs, trend, funnel, breakdowns, heatmap, activity feed |
 | `GET` / `POST` | `/api/invoices/` | staff | List (`?status=draft|outstanding|overdue|paid|void&search=&lead=`); create a draft (`lead_id` fills the client from the lead) |
@@ -108,21 +109,24 @@ still have to be added by hand.
 
 ## Prospect finder
 
-`src/prospects.js` looks for Delhi NCR businesses on OpenStreetMap that have a phone number or
+`src/prospects.js` looks for businesses on OpenStreetMap, in any city in the world, that have a phone number or
 email but no website, and lists them on the portal's **Prospects** page. It never contacts anyone.
 
-- A cron trigger (`wrangler.jsonc`, 9:00 in India) searches one area and category a day, taking the
-  one that has waited longest, so all 42 combinations come round every six weeks. Staff can also search one
-  from the page, at most once an hour each. Searches are kept small, and the filtering is done by
-  the map server, to stay near the free plan's 10 ms of CPU per run.
-- Chains, government bodies and businesses already in the CRM (same phone or email) are skipped.
+- Places are rows in `prospect_area`. Staff add cities or districts from the page (`src/places.js`
+  looks them up in Nominatim). States and countries are refused because they are too big to search.
+- A cron trigger (`wrangler.jsonc`, 9:00 in India) searches one place and category a day, taking the
+  one that has waited longest among places marked `daily`. Staff can also search one from the page,
+  at most once an hour each.
+- A search reads at most 250 listings, and the filtering is done by the map server, to stay near the
+  free plan's 10 ms of CPU per run. In big cities the next search carries on from `resume_after`.
+- Chains, public bodies and businesses already in the CRM (same phone or email) are skipped.
   Businesses whose only "website" is a social or directory page are kept.
 - The score (0-100) comes from `scoreProspect`: category, contact details and how recently the
   listing was edited. A missing website means none is *listed*; the business may still have one.
 - Approving creates a lead with the source *Prospecting*. Reviewed prospects never come back.
 - The data is (c) OpenStreetMap contributors under the ODbL, so the page has to keep its credit.
-- Searches use the free public Overpass server, which is sometimes busy. `OVERPASS_URL` points to
-  another server or a local mock. Test the cron locally with
+- The main Overpass address, overpass-api.de, refuses connections from Cloudflare (errors 521 and
+  522), so searches use its two servers directly, then a mirror. `OVERPASS_URLS` replaces the list. Test the cron locally with
   `curl "http://localhost:8000/cdn-cgi/handler/scheduled"`.
 
 ## Invoicing

@@ -406,8 +406,9 @@ export default function LeadPage() {
               <Phone size={14} /> Call
             </a>
           )}
-          {phoneDigits.length >= 10 && (
-            <a href={`https://wa.me/${phoneDigits.length === 10 ? `91${phoneDigits}` : phoneDigits}`} target="_blank" rel="noreferrer" className="btn-secondary !px-4 !py-2 text-xs">
+          {/* Prospects can be anywhere, so their 10-digit numbers aren't assumed to be Indian. */}
+          {phoneDigits.length >= 10 && (lead.source !== "prospecting" || lead.phone.trim().startsWith("+")) && (
+            <a href={`https://wa.me/${phoneDigits.length === 10 && !lead.phone.trim().startsWith("+") ? `91${phoneDigits}` : phoneDigits}`} target="_blank" rel="noreferrer" className="btn-secondary !px-4 !py-2 text-xs">
               <MessageCircle size={14} /> WhatsApp
             </a>
           )}
