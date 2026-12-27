@@ -1,0 +1,280 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, ExternalLink, Mail, Phone, Radar, RotateCcw, Search, X } from "lucide-react";
+import { fetchProspectSearches, fetchProspects, reviewProspect, searchProspects } from "../../lib/leadsApi.js";
+import { PageHeader } from "./PortalLayout.jsx";
+import { usePortal } from "./PortalContext.jsx";
+import { EmptyState, Field, Modal, ScoreRing } from "./ui.jsx";
+import { formatDate, timeAgo } from "./format.js";
+
+const TABS = [
+  { value: "new", label: "To review" },
+  { value: "approved", label: "Approved" },
+  { value: "rejected", label: "Rejected" },
+];
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+const OutLink = ({ href, children }) =>
+  /^https?:\/\//.test(href) ? (
+    <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-black hover:underline">
+      {children} <ExternalLink size={11} />
+    </a>
+  ) : null;
+
+const Options = ({ items }) => items.map((o) => <option key={o.value} value={o.value}>{o.label}</option>);
+
+function SearchModal({ options, initial, onClose, onDone }) {
+  const [area, setArea] = useState(initial.area || options.areas[0].value);
+  const [category, setCategory] = useState(initial.category || options.categories[0].value);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const last = options.searches.find((s) => s.area === area && s.category === category);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      onDone(await searchProspects(area, category), { area, category });
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal title="Search now" onClose={busy ? () => {} : onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="Area">
+          <select value={area} onChange={(e) => setArea(e.target.value)} disabled={busy} className="input">
+            <Options items={options.areas} />
+          </select>
+        </Field>
+        <Field label="Category">
+          <select value={category} onChange={(e) => setCategory(e.target.value)} disabled={busy} className="input">
+            <Options items={options.categories} />
+          </select>
+        </Field>
+        <p className="text-xs text-encode-grey">
+          {last?.last_success_at ? `Last searched ${timeAgo(last.last_success_at)}.` : "Not searched yet."} One area and category is also searched
+          automatically every morning.
+        </p>
+        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <button type="submit" disabled={busy} className="btn-primary w-full justify-center disabled:opacity-50">
+          <Radar size={16} /> {busy ? "Searching, this can take a minute..." : "Search"}
+        </button>
+      </form>
+    </Modal>
+  );
+}
+
+function ProspectRow({ prospect: p, busy, onReview }) {
+  const why = p.score_factors.map((f) => `${f.points > 0 ? "+" : "−"}${Math.abs(f.points)} ${f.label}`);
+  return (
+    <li className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start sm:gap-4">
+      <ScoreRing score={p.score} size={42} />
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">{p.name}</p>
+        <p className="text-xs text-encode-grey">{[p.kind || p.category, p.area].join(" · ")}</p>
+        {p.address && <p className="mt-1 break-words text-sm text-black/70">{p.address}</p>}
+        <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          {p.phone && <span className="inline-flex items-center gap-1.5"><Phone size={13} className="text-encode-grey" /> {p.phone}</span>}
+          {p.email && <span className="inline-flex min-w-0 items-center gap-1.5 break-all"><Mail size={13} className="shrink-0 text-encode-grey" /> {p.email}</span>}
+        </p>
+        <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-encode-grey">
+          {p.social_url && <OutLink href={p.social_url}>Social page</OutLink>}
+          <OutLink href={p.osm_url}>Map listing</OutLink>
+          <OutLink href={`https://www.google.com/search?q=${encodeURIComponent(`${p.name} ${p.area}`)}`}>Search Google</OutLink>
+          {p.osm_updated_at && <span>Listing edited {formatDate(p.osm_updated_at)}</span>}
+        </p>
+        <details className="mt-1.5 text-xs text-encode-grey">
+          <summary className="cursor-pointer hover:text-black">Why this score</summary>
+          <p className="mt-1">{why.join(" · ")}</p>
+        </details>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        {p.status === "new" && (
+          <>
+            <button onClick={() => onReview(p, "reject")} disabled={busy} className="btn-secondary !px-4 !py-2 text-xs disabled:opacity-50" aria-label={`Reject ${p.name}`}>
+              <X size={14} /> Reject
+            </button>
+            <button onClick={() => onReview(p, "approve")} disabled={busy} className="btn-primary !px-4 !py-2 text-xs disabled:opacity-50" aria-label={`Approve ${p.name}`}>
+              <Check size={14} /> Approve
+            </button>
+          </>
+        )}
+        {p.status !== "new" && (
+          <span className="text-right text-xs text-encode-grey">
+            {p.reviewed_by && `${p.reviewed_by}, `}
+            {timeAgo(p.reviewed_at)}
+          </span>
+        )}
+        {p.status === "approved" &&
+          (p.lead_id ? (
+            <Link to={`/leads/lead/${p.lead_id}`} className="btn-secondary !px-4 !py-2 text-xs">Open lead</Link>
+          ) : (
+            <span className="text-xs text-encode-grey">Lead deleted</span>
+          ))}
+        {p.status === "rejected" && (
+          <button onClick={() => onReview(p, "restore")} disabled={busy} className="btn-secondary !px-4 !py-2 text-xs disabled:opacity-50" aria-label={`Restore ${p.name}`}>
+            <RotateCcw size={13} /> Restore
+          </button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+const DONE = { approve: "added to Leads", reject: "rejected", restore: "moved back to review" };
+
+/** Businesses without a website, found on OpenStreetMap, to approve as leads or reject. */
+export default function ProspectsPage() {
+  const { notify, bumpData } = usePortal();
+  const [options, setOptions] = useState({ areas: [], categories: [], searches: [] });
+  const [filters, setFilters] = useState({ status: "new", area: "", category: "", search: "", page: 1 });
+  const [draft, setDraft] = useState("");
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(null);
+  const [searching, setSearching] = useState(false);
+  const request = useRef(0); // ignores replies for filters we've left
+
+  const loadOptions = useCallback(() => fetchProspectSearches().then(setOptions).catch((e) => setError(e.message)), []);
+  useEffect(() => {
+    loadOptions();
+  }, [loadOptions]);
+
+  const load = useCallback(() => {
+    const id = ++request.current;
+    setLoading(true);
+    return fetchProspects(filters)
+      .then((d) => {
+        if (id !== request.current) return;
+        setData(d);
+        setError("");
+      })
+      .catch((e) => id === request.current && setError(e.message))
+      .finally(() => id === request.current && setLoading(false));
+  }, [filters]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const change = (patch) => setFilters((f) => ({ ...f, page: 1, ...patch }));
+
+  // Search as you type, after a short pause.
+  useEffect(() => {
+    const t = setTimeout(() => setFilters((f) => (f.search === draft.trim() ? f : { ...f, search: draft.trim(), page: 1 })), 300);
+    return () => clearTimeout(t);
+  }, [draft]);
+
+  const review = async (prospect, action) => {
+    setBusy(prospect.id);
+    try {
+      await reviewProspect(prospect.id, action);
+      notify(`${prospect.name} ${DONE[action]}`);
+      if (action === "approve") bumpData();
+    } catch (err) {
+      notify(err.message, "error");
+    }
+    await load();
+    setBusy(null);
+  };
+
+  const searchDone = (result, slice) => {
+    setSearching(false);
+    notify(result.added ? `${plural(result.added, "new prospect")} found` : "No new prospects found");
+    setDraft("");
+    setFilters({ status: "new", search: "", page: 1, ...slice });
+    loadOptions();
+  };
+
+  const filtered = filters.area || filters.category || filters.search;
+  const lastRun = options.searches[0];
+  const labelOf = (items, value) => items.find((o) => o.value === value)?.label || value;
+
+  return (
+    <div>
+      <PageHeader title="Prospects" subtitle="Delhi NCR businesses with no website listed. Check each one, then approve it to make it a lead.">
+        <button onClick={() => setSearching(true)} disabled={!options.areas.length} className="btn-primary whitespace-nowrap !px-4 !py-2.5 disabled:opacity-50">
+          <Radar size={15} /> Search now
+        </button>
+      </PageHeader>
+
+      <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center">
+        <div className="flex w-fit rounded-full border border-encode-border bg-white p-1">
+          {TABS.map((t) => (
+            <button
+              key={t.value}
+              onClick={() => change({ status: t.value })}
+              aria-pressed={filters.status === t.value}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${filters.status === t.value ? "bg-black text-white" : "text-black/60 hover:text-black"}`}
+            >
+              {t.label} {data && <span className="ml-0.5 font-normal opacity-70">{data.counts[t.value]}</span>}
+            </button>
+          ))}
+        </div>
+        <div className="grid flex-1 gap-3 sm:grid-cols-3">
+          <label className="relative">
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-encode-grey" />
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Name, type, address..." className="input !py-2 !pl-9" aria-label="Search prospects" />
+          </label>
+          <select value={filters.area} onChange={(e) => change({ area: e.target.value })} className="input !py-2" aria-label="Area">
+            <option value="">All areas</option>
+            <Options items={options.areas} />
+          </select>
+          <select value={filters.category} onChange={(e) => change({ category: e.target.value })} className="input !py-2" aria-label="Category">
+            <option value="">All categories</option>
+            <Options items={options.categories} />
+          </select>
+        </div>
+      </div>
+
+      {error && (
+        <div role="alert" className="mb-4 flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <AlertTriangle size={16} className="shrink-0" /> {error}
+        </div>
+      )}
+
+      <div className={`rounded-2xl border border-encode-border bg-white transition-opacity ${loading && data ? "opacity-60" : ""}`}>
+        {data?.results.length ? (
+          <ul className="divide-y divide-encode-border">
+            {data.results.map((p) => (
+              <ProspectRow key={p.id} prospect={p} busy={busy !== null} onReview={review} />
+            ))}
+          </ul>
+        ) : (
+          <EmptyState icon={Radar} title={!data ? (loading ? "Loading..." : "Couldn't load prospects") : filtered ? "Nothing matches these filters" : "Nothing here yet"}>
+            {data && !filtered && filters.status === "new" && "New businesses are added every morning. Use Search now to start right away."}
+          </EmptyState>
+        )}
+      </div>
+
+      {data?.pages > 1 && (
+        <div className="mt-4 flex items-center justify-center gap-3 text-sm">
+          <button onClick={() => change({ page: data.page - 1 })} disabled={loading || data.page <= 1} className="btn-secondary !px-3 !py-2 disabled:opacity-40" aria-label="Previous page">
+            <ChevronLeft size={16} />
+          </button>
+          Page {data.page} of {data.pages}
+          <button onClick={() => change({ page: data.page + 1 })} disabled={loading || data.page >= data.pages} className="btn-secondary !px-3 !py-2 disabled:opacity-40" aria-label="Next page">
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      )}
+
+      <p className="mt-4 text-xs text-encode-grey">
+        Data ©{" "}
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline hover:text-black">OpenStreetMap contributors</a>
+        , available under the ODbL.
+        {lastRun &&
+          ` Last search ${timeAgo(lastRun.last_attempt_at)}: ${labelOf(options.categories, lastRun.category)}, ${labelOf(options.areas, lastRun.area)}, ${
+            lastRun.error ? `failed. ${lastRun.error}` : `${lastRun.added} new.`
+          }`}
+      </p>
+
+      {searching && <SearchModal options={options} initial={filters} onClose={() => setSearching(false)} onDone={searchDone} />}
+    </div>
+  );
+}

@@ -6,6 +6,7 @@ import AnalyticsPage from "./AnalyticsPage.jsx";
 import LeadsListPage from "./LeadsListPage.jsx";
 import PipelinePage from "./PipelinePage.jsx";
 import LeadPage from "./LeadPage.jsx";
+import ProspectsPage from "./ProspectsPage.jsx";
 import TasksPage from "./TasksPage.jsx";
 import TeamPage from "./TeamPage.jsx";
 import InvoicesPage from "./InvoicesPage.jsx";
@@ -66,6 +67,7 @@ export default function LeadsPortal() {
           <Route index element={<DashboardOrLegacyLead />} />
           <Route path="list" element={<LeadsListPage />} />
           <Route path="pipeline" element={<PipelinePage />} />
+          <Route path="prospects" element={<ProspectsPage />} />
           <Route path="tasks" element={<TasksPage />} />
           <Route path="team" element={<TeamPage />} />
           <Route path="invoices" element={<InvoicesPage />} />

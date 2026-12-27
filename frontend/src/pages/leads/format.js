@@ -10,6 +10,7 @@ export const SOURCE_OPTIONS = [
   { value: "social", label: "Social media" },
   { value: "event", label: "Event" },
   { value: "walk_in", label: "Walk-in" },
+  { value: "prospecting", label: "Prospecting" },
   { value: "other", label: "Other" },
 ];
 

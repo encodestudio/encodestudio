@@ -13,6 +13,8 @@ import invoiceRoutes from "./routes/invoices.js";
 import razorpayRoutes from "./routes/razorpay.js";
 import publicRoutes from "./routes/public.js";
 import webhookRoutes from "./routes/webhooks.js";
+import prospectRoutes from "./routes/prospects.js";
+import { runDailySearch } from "./prospects.js";
 
 // One Cloudflare Worker serves the whole site. Static assets (the built React
 // app) are answered by Cloudflare before this code runs; only /api/* and
@@ -86,6 +88,7 @@ api.route("/contact", contactRoutes);
 api.route("/auth", authRoutes);
 api.route("/leads", leadRoutes);
 api.route("/tasks", taskRoutes);
+api.route("/prospects", prospectRoutes);
 api.route("/users", userRoutes);
 api.route("/analytics", analyticsRoutes);
 api.route("/invoices", invoiceRoutes);
@@ -107,4 +110,12 @@ app.onError((err, c) => {
   return c.json({ detail: "Something went wrong on our side. Please try again." }, 500);
 });
 
-export default app;
+export default {
+  fetch: app.fetch,
+  // Daily prospect search (`triggers.crons` in wrangler.jsonc).
+  async scheduled(event, env) {
+    loadConfig(env);
+    bindDb(env.DB);
+    await runDailySearch();
+  },
+};
