@@ -195,11 +195,9 @@ function ProspectRow({ prospect: p, busy, onReview, onCheck }) {
           {p.social_url && <OutLink href={p.social_url}>Social page</OutLink>}
           <OutLink href={p.osm_url}>Map listing</OutLink>
           <OutLink href={`https://www.google.com/search?q=${encodeURIComponent(`${p.name} ${p.area}`)}`}>Search Google</OutLink>
-          {p.status !== "approved" && (
-            <button onClick={() => onCheck(p)} disabled={busy} className="hover:text-black hover:underline disabled:opacity-50">
-              {p.site_state ? "Check website again" : "Check website now"}
-            </button>
-          )}
+          <button onClick={() => onCheck(p)} disabled={busy} className="hover:text-black hover:underline disabled:opacity-50">
+            {p.site_state ? "Check website again" : "Check website now"}
+          </button>
           {p.osm_updated_at && <span>Listing edited {formatDate(p.osm_updated_at)}</span>}
         </p>
         <details className="mt-1.5 text-xs text-encode-grey">

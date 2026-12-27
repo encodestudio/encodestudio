@@ -180,12 +180,13 @@ export async function checkProspect(p, country) {
   await batch([saveStatement(p, country, await checkSite(p, country))]);
 }
 
-/** Frequent job: checks the next few unchecked prospects, those listing a website first. */
+/** Frequent job: checks the next few unchecked prospects. Approved ones come first, as
+ *  someone may be about to write to them, then those listing a website. */
 export async function runSiteChecks() {
   const rows = await query(
     `SELECT p.*, a.country FROM prospect p LEFT JOIN prospect_area a ON a.id = p.area
-     WHERE p.checked_at IS NULL AND p.status IN ('new', 'checking')
-     ORDER BY p.check_tries, p.status = 'checking' DESC, p.score DESC, p.id LIMIT ?`,
+     WHERE p.checked_at IS NULL AND p.status IN ('new', 'checking', 'approved')
+     ORDER BY p.check_tries, p.status = 'approved' DESC, p.status = 'checking' DESC, p.score DESC, p.id LIMIT ?`,
     [PER_RUN],
   );
   if (!rows.length) return;

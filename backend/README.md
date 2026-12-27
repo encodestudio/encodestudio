@@ -129,6 +129,7 @@ contacts anyone.
   the home page. Businesses that list a website stay hidden (`checking`) until then, and become
   `skipped` if it's fine. For the rest it tries the domain of their email address, and
   `<name>.com` or the local ending, which counts only if the page shows the same phone or email.
+  Prospects approved before their check are checked first, and stay approved whatever it finds.
 - A blocked, refused or timed-out check is "unclear", never "broken", because many sites refuse
   Cloudflare. Local dev reports dead domains as unclear too: only Cloudflare returns 530 and 526.
 - **Drafts** (`frontend/src/lib/prospectMessage.js`) are templates filled in from the check. They open

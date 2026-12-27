@@ -65,7 +65,10 @@ export default function DraftMessageModal({ lead, prospect, onClose, onLogged })
               first, and change anything below that isn&apos;t true.{" "}
             </>
           ) : (
-            <>Check that they really have no website before sending. </>
+            <>
+              {!prospect.site_state && "Their website hasn't been checked yet, so this draft only asks about it. "}
+              Check that they really have no website before sending.{" "}
+            </>
           )}
           {prospect.country !== "IN" && "Some countries, such as Germany, need consent before a first marketing message."}
         </p>
