@@ -25,12 +25,14 @@ import {
   fetchActivities,
   fetchInvoices,
   fetchLead,
+  fetchProspectForLead,
   fetchRelatedLeads,
   fetchTasks,
   resendLeadEmails,
   updateLead,
   updateTask,
 } from "../../lib/leadsApi.js";
+import DraftMessageModal from "./DraftMessageModal.jsx";
 import { usePortal } from "./PortalContext.jsx";
 import ActivityItem from "./ActivityItem.jsx";
 import StatusBadge from "./StatusBadge.jsx";
@@ -220,18 +222,23 @@ export default function LeadPage() {
   const [lostReason, setLostReason] = useState("");
   const [resending, setResending] = useState(false);
   const [valueDraft, setValueDraft] = useState("");
+  const [prospect, setProspect] = useState(null); // where the lead came from, if it was a prospect
+  const [drafting, setDrafting] = useState(false);
 
   const loadTimeline = useCallback(() => fetchActivities(id).then(setActivities).catch(() => {}), [id]);
   const loadTasks = useCallback(() => fetchTasks({ lead: id, state: "all" }).then(setTasks).catch(() => {}), [id]);
 
   useEffect(() => {
     setLead(null);
+    setProspect(null);
+    setDrafting(false);
     setError("");
     fetchLead(id)
       .then((l) => {
         setLead(l);
         setSummary(l.notes || "");
         setValueDraft(l.deal_value ?? "");
+        return l.source === "prospecting" ? fetchProspectForLead(id).then(setProspect).catch(() => {}) : null;
       })
       .catch((e) => setError(e.message));
     loadTimeline();
@@ -396,6 +403,11 @@ export default function LeadPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {prospect && (
+            <button onClick={() => setDrafting(true)} className="btn-primary !px-4 !py-2 text-xs">
+              <Pencil size={14} /> Draft message
+            </button>
+          )}
           {lead.email && (
             <a href={`mailto:${lead.email}`} className="btn-secondary !px-4 !py-2 text-xs">
               <Mail size={14} /> Email
@@ -417,6 +429,19 @@ export default function LeadPage() {
           </button>
         </div>
       </div>
+
+      {drafting && prospect && (
+        <DraftMessageModal
+          lead={lead}
+          prospect={prospect}
+          onClose={() => setDrafting(false)}
+          onLogged={async () => {
+            setDrafting(false);
+            loadTimeline();
+            setLead(await fetchLead(lead.id));
+          }}
+        />
+      )}
 
       <StageStepper status={lead.status} onChange={changeStage} />
       {lead.status === "lost" && lead.lost_reason && (
@@ -488,7 +513,7 @@ export default function LeadPage() {
                 <ActivityItem
                   key={a.id}
                   activity={a}
-                  onDelete={["note", "call", "email", "meeting"].includes(a.type) && (a.user?.id === user.id || user.is_superuser) ? removeActivity : undefined}
+                  onDelete={["note", "call", "email", "whatsapp", "meeting"].includes(a.type) && (a.user?.id === user.id || user.is_superuser) ? removeActivity : undefined}
                 />
               ))}
             </ul>

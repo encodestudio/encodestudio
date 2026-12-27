@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, ExternalLink, Mail, MapPin, Phone, Plus, Radar, RotateCcw, Search, X } from "lucide-react";
 import {
   addProspectPlace,
+  checkProspectSite,
   fetchProspectSearches,
   fetchProspects,
   findProspectPlaces,
@@ -10,6 +11,7 @@ import {
   searchProspects,
   setProspectPlaceDaily,
 } from "../../lib/leadsApi.js";
+import { issueLabel } from "../../lib/prospectMessage.js";
 import { PageHeader } from "./PortalLayout.jsx";
 import { usePortal } from "./PortalContext.jsx";
 import { EmptyState, Field, Modal, ScoreRing } from "./ui.jsx";
@@ -19,9 +21,10 @@ const TABS = [
   { value: "new", label: "To review" },
   { value: "approved", label: "Approved" },
   { value: "rejected", label: "Rejected" },
+  { value: "skipped", label: "Skipped" },
 ];
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : word.endsWith("s") ? "es" : "s"}`;
 
 const OutLink = ({ href, children }) =>
   /^https?:\/\//.test(href) ? (
@@ -160,7 +163,20 @@ function SearchModal({ options, initial, onClose, onDone, onPlaces }) {
   );
 }
 
-function ProspectRow({ prospect: p, busy, onReview }) {
+/** What the website check found. */
+function SiteStatus({ prospect: p }) {
+  const pill = (text, tone) => <span key={text} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${tone}`}>{text}</span>;
+  const grey = "bg-encode-soft text-encode-grey ring-encode-border";
+  const pills = {
+    none: () => pill("No website found", "bg-encode-blueTint text-encode-blueDark ring-sky-200"),
+    weak: () => p.site_issues.map((i) => pill(issueLabel(i), "bg-amber-50 text-amber-800 ring-amber-200")),
+    good: () => pill("Website looks fine", grey),
+    unclear: () => pill("Couldn't check the website", grey),
+  }[p.site_state];
+  return <p className="mt-1.5 flex flex-wrap items-center gap-1.5">{pills ? pills() : pill("Not checked yet", grey)}</p>;
+}
+
+function ProspectRow({ prospect: p, busy, onReview, onCheck }) {
   const why = p.score_factors.map((f) => `${f.points > 0 ? "+" : "−"}${Math.abs(f.points)} ${f.label}`);
   return (
     <li className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start sm:gap-4">
@@ -168,15 +184,22 @@ function ProspectRow({ prospect: p, busy, onReview }) {
       <div className="min-w-0 flex-1">
         <p className="font-semibold">{p.name}</p>
         <p className="text-xs text-encode-grey">{[p.kind || p.category, p.area].join(" · ")}</p>
+        <SiteStatus prospect={p} />
         {p.address && <p className="mt-1 break-words text-sm text-black/70">{p.address}</p>}
         <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {p.phone && <span className="inline-flex items-center gap-1.5"><Phone size={13} className="text-encode-grey" /> {p.phone}</span>}
           {p.email && <span className="inline-flex min-w-0 items-center gap-1.5 break-all"><Mail size={13} className="shrink-0 text-encode-grey" /> {p.email}</span>}
         </p>
         <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-encode-grey">
+          {p.website && <OutLink href={p.website}>Website</OutLink>}
           {p.social_url && <OutLink href={p.social_url}>Social page</OutLink>}
           <OutLink href={p.osm_url}>Map listing</OutLink>
           <OutLink href={`https://www.google.com/search?q=${encodeURIComponent(`${p.name} ${p.area}`)}`}>Search Google</OutLink>
+          {p.status !== "approved" && (
+            <button onClick={() => onCheck(p)} disabled={busy} className="hover:text-black hover:underline disabled:opacity-50">
+              {p.site_state ? "Check website again" : "Check website now"}
+            </button>
+          )}
           {p.osm_updated_at && <span>Listing edited {formatDate(p.osm_updated_at)}</span>}
         </p>
         <details className="mt-1.5 text-xs text-encode-grey">
@@ -195,7 +218,7 @@ function ProspectRow({ prospect: p, busy, onReview }) {
             </button>
           </>
         )}
-        {p.status !== "new" && (
+        {p.reviewed_at && (
           <span className="text-right text-xs text-encode-grey">
             {p.reviewed_by && `${p.reviewed_by}, `}
             {timeAgo(p.reviewed_at)}
@@ -207,9 +230,9 @@ function ProspectRow({ prospect: p, busy, onReview }) {
           ) : (
             <span className="text-xs text-encode-grey">Lead deleted</span>
           ))}
-        {p.status === "rejected" && (
-          <button onClick={() => onReview(p, "restore")} disabled={busy} className="btn-secondary !px-4 !py-2 text-xs disabled:opacity-50" aria-label={`Restore ${p.name}`}>
-            <RotateCcw size={13} /> Restore
+        {["rejected", "skipped"].includes(p.status) && (
+          <button onClick={() => onReview(p, "restore")} disabled={busy} className="btn-secondary !px-4 !py-2 text-xs disabled:opacity-50" aria-label={`${p.status === "skipped" ? "Review" : "Restore"} ${p.name}`}>
+            <RotateCcw size={13} /> {p.status === "skipped" ? "Review anyway" : "Restore"}
           </button>
         )}
       </div>
@@ -219,11 +242,11 @@ function ProspectRow({ prospect: p, busy, onReview }) {
 
 const DONE = { approve: "added to Leads", reject: "rejected", restore: "moved back to review" };
 
-/** Businesses without a website, found on OpenStreetMap, to approve as leads or reject. */
+/** Businesses without a good website, found on OpenStreetMap, to approve as leads or reject. */
 export default function ProspectsPage() {
   const { notify, bumpData } = usePortal();
   const [options, setOptions] = useState({ areas: [], categories: [], searches: [] });
-  const [filters, setFilters] = useState({ status: "new", area: "", category: "", search: "", page: 1 });
+  const [filters, setFilters] = useState({ status: "new", site: "", area: "", category: "", search: "", page: 1 });
   const [draft, setDraft] = useState("");
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -275,22 +298,35 @@ export default function ProspectsPage() {
     setBusy(null);
   };
 
+  const checkSite = async (prospect) => {
+    setBusy(prospect.id);
+    try {
+      const checked = await checkProspectSite(prospect.id);
+      const result = { none: "no website found", weak: "website needs work", good: "website looks fine", unclear: "couldn't check the website" }[checked.site_state];
+      notify(`${prospect.name}: ${result}${checked.status !== prospect.status ? `. Moved to ${checked.status === "skipped" ? "Skipped" : "To review"}` : ""}`);
+    } catch (err) {
+      notify(err.message, "error");
+    }
+    await load();
+    setBusy(null);
+  };
+
   const searchDone = (result, slice) => {
     setModal(null);
-    notify(`${result.added ? plural(result.added, "new prospect") : "No new prospects"} found${result.more ? ". Search again for more" : ""}`);
+    notify(`${result.added ? plural(result.added, "new prospect") : "No new prospects"} found${result.checking ? `, ${plural(result.checking, "website")} to check` : ""}${result.more ? ". Search again for more" : ""}`);
     setPicked(slice);
     setDraft("");
-    setFilters({ status: "new", search: "", page: 1, ...slice });
+    setFilters({ status: "new", site: "", search: "", page: 1, ...slice });
     loadOptions();
   };
 
-  const filtered = filters.area || filters.category || filters.search;
+  const filtered = filters.site || filters.area || filters.category || filters.search;
   const lastRun = options.searches[0];
   const labelOf = (items, value) => items.find((o) => o.value === value)?.label || value;
 
   return (
     <div>
-      <PageHeader title="Prospects" subtitle="Businesses with no website listed. Approve one to make it a lead.">
+      <PageHeader title="Prospects" subtitle="Businesses with no website, or one that needs work.">
         <button onClick={() => setModal("places")} className="btn-secondary whitespace-nowrap !px-4 !py-2.5">
           <MapPin size={15} /> Places
         </button>
@@ -312,11 +348,16 @@ export default function ProspectsPage() {
             </button>
           ))}
         </div>
-        <div className="grid flex-1 gap-3 sm:grid-cols-3">
+        <div className="grid flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="relative">
             <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-encode-grey" />
             <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Name, type, address..." className="input !py-2 !pl-9" aria-label="Search prospects" />
           </label>
+          <select value={filters.site} onChange={(e) => change({ site: e.target.value })} className="input !py-2" aria-label="Website">
+            <option value="">Any website</option>
+            <option value="none">No website</option>
+            <option value="weak">Website needs work</option>
+          </select>
           <select value={filters.area} onChange={(e) => change({ area: e.target.value })} className="input !py-2" aria-label="Place">
             <option value="">All places</option>
             <Options items={options.areas} />
@@ -334,11 +375,20 @@ export default function ProspectsPage() {
         </div>
       )}
 
+      {filters.status === "new" && data?.counts.checking > 0 && (
+        <p className="mb-3 text-sm text-encode-grey">
+          {plural(data.counts.checking, "more business")} with a website still to check, about 60 an hour. They appear here only if the website needs work.
+        </p>
+      )}
+      {filters.status === "skipped" && (
+        <p className="mb-3 text-sm text-encode-grey">Businesses whose website looks fine, or blocked our check.</p>
+      )}
+
       <div className={`rounded-2xl border border-encode-border bg-white transition-opacity ${loading && data ? "opacity-60" : ""}`}>
         {data?.results.length ? (
           <ul className="divide-y divide-encode-border">
             {data.results.map((p) => (
-              <ProspectRow key={p.id} prospect={p} busy={busy !== null} onReview={review} />
+              <ProspectRow key={p.id} prospect={p} busy={busy !== null} onReview={review} onCheck={checkSite} />
             ))}
           </ul>
         ) : (

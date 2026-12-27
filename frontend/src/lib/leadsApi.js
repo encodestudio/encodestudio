@@ -161,6 +161,9 @@ export const searchProspects = (area, category) => request("/prospects/search/",
 export const findProspectPlaces = (q) => request(`/prospects/places/${qs({ q })}`);
 export const addProspectPlace = (place) => request("/prospects/places/", { method: "POST", body: { place } });
 export const setProspectPlaceDaily = (place, daily) => request("/prospects/places/", { method: "PATCH", body: { place, daily } });
+/** The prospect a lead came from, or null. */
+export const fetchProspectForLead = (leadId) => request(`/prospects/lead/${leadId}/`);
+export const checkProspectSite = (id) => request(`/prospects/${id}/check/`, { method: "POST" });
 /** action: approve | reject | restore */
 export const reviewProspect = (id, action) => request(`/prospects/${id}/${action}/`, { method: "POST" });
 

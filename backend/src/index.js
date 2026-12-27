@@ -15,6 +15,7 @@ import publicRoutes from "./routes/public.js";
 import webhookRoutes from "./routes/webhooks.js";
 import prospectRoutes from "./routes/prospects.js";
 import { runDailySearch } from "./prospects.js";
+import { runSiteChecks } from "./sites.js";
 
 // One Cloudflare Worker serves the whole site. Static assets (the built React
 // app) are answered by Cloudflare before this code runs; only /api/* and
@@ -112,10 +113,12 @@ app.onError((err, c) => {
 
 export default {
   fetch: app.fetch,
-  // Daily prospect search (`triggers.crons` in wrangler.jsonc).
+  // Prospect finder jobs (`triggers.crons` in wrangler.jsonc): website checks every two minutes,
+  // and the daily search.
   async scheduled(event, env) {
     loadConfig(env);
     bindDb(env.DB);
-    await runDailySearch();
+    if (event.cron.startsWith("*/")) await runSiteChecks();
+    else await runDailySearch();
   },
 };
