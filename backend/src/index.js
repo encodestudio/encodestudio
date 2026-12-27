@@ -10,6 +10,7 @@ import taskRoutes from "./routes/tasks.js";
 import userRoutes from "./routes/users.js";
 import analyticsRoutes from "./routes/analytics.js";
 import invoiceRoutes from "./routes/invoices.js";
+import razorpayRoutes from "./routes/razorpay.js";
 import publicRoutes from "./routes/public.js";
 import webhookRoutes from "./routes/webhooks.js";
 
@@ -88,6 +89,7 @@ api.route("/tasks", taskRoutes);
 api.route("/users", userRoutes);
 api.route("/analytics", analyticsRoutes);
 api.route("/invoices", invoiceRoutes);
+api.route("/razorpay", razorpayRoutes);
 api.route("/public", publicRoutes);
 api.route("/webhooks", webhookRoutes);
 app.route("/api", api);

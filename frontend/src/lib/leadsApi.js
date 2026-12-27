@@ -197,3 +197,8 @@ export async function confirmRazorpayReturn(token, params) {
   if (!res.ok) throw new Error(await parseError(res));
   return res.json();
 }
+
+// ---- Razorpay account (admins only, read-only)
+export const fetchRazorpaySummary = (params) => request(`/razorpay/summary/${qs(params)}`);
+/** resource: payments | payment-links | invoices | refunds | settlements */
+export const fetchRazorpay = (resource, params) => request(`/razorpay/${resource}/${qs(params)}`);

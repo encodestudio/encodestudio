@@ -53,6 +53,8 @@ pages · Meet the Founder · Contact. Per-route SEO meta and schema come from
     client, and admin settings for business, bank and UPI details. When Razorpay is connected,
     each invoice carries a **Pay now** payment link, and online payments are recorded on it
     automatically.
+  - **Payments** (admins only): the whole Razorpay account, read live: payments, payment links,
+    Razorpay invoices, refunds and bank settlements, matched to CRM invoices and leads.
   - Phone and walk-in leads can be added by hand. Notification emails link straight to the lead.
 
 ## Deploy (Cloudflare)
